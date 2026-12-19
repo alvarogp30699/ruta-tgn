@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { walkRoute } from '../walk.js';
 import TripMode from './TripMode.jsx';
 import LineBadge from './LineBadge.jsx';
 import MapView from './MapView.jsx';
@@ -65,6 +66,19 @@ export function JourneyDetail({ j, date, routes, stops, from, to, onBack, onLine
   const [open, setOpen] = useState({});
   const [live, setLive] = useState(false);
   const [me, setMe] = useState(null);
+  const [walks, setWalks] = useState({});
+  // caminos a pie reales (si hay conexión)
+  useEffect(() => {
+    let alive = true;
+    j.legs.forEach((l, i) => {
+      if (l.type !== 'walk') return;
+      const a = l.from == null ? from : stops[l.from];
+      const b = l.to == null ? to : stops[l.to];
+      walkRoute(a, b).then((v) => { if (alive && v) setWalks((w) => ({ ...w, [i]: v })); });
+    });
+    return () => { alive = false; };
+  }, [j]); // eslint-disable-line react-hooks/exhaustive-deps
+  const jGeo = { ...j, legs: j.legs.map((l, i) => (walks[i] ? { ...l, walkGeom: walks[i].coords } : l)) };
   const remind = () => {
     const blob = new Blob([icsFor(j, date, routes, stops, from, to)], { type: 'text/calendar' });
     const a = document.createElement('a');
@@ -82,7 +96,7 @@ export function JourneyDetail({ j, date, routes, stops, from, to, onBack, onLine
   return (
     <div className="detail">
       <div className="detail-map">
-        <MapView journey={j} stops={stops} routes={routes} from={from} to={to} me={live ? me : null} height="38vh" />
+        <MapView journey={jGeo} stops={stops} routes={routes} from={from} to={to} me={live ? me : null} height="38vh" />
         <button className="fab-back" onClick={onBack} aria-label="Volver"><Back /></button>
       </div>
       <div className="detail-body">
@@ -108,10 +122,19 @@ export function JourneyDetail({ j, date, routes, stops, from, to, onBack, onLine
           </li>}
           {j.legs.map((l, i) => {
             if (l.type === 'walk') {
+              const real = walks[i];
+              const min = real ? real.min : l.min;
+              const next = j.legs[i + 1];
+              const prevEnd = i === 0 ? null : (j.legs[i - 1].type === 'ride' ? j.legs[i - 1].arr : j.legs[i - 1].end);
+              const tight = real && next?.type === 'ride' && prevEnd != null && prevEnd + real.min > next.dep;
               return (
                 <li key={i} className="tl-walk">
                   <span className="tl-time" /><span className="tl-line walk" />
-                  <span className="tl-text muted"><Walk size={16} /> Caminar {l.min} min{l.to != null ? ` hasta ${stops[l.to].name}` : ''}</span>
+                  <span className="tl-text muted walk-text">
+                    <span><Walk size={16} /> Caminar {min} min{real ? ` · ${real.m < 1000 ? `${real.m} m` : `${(real.m / 1000).toFixed(1).replace('.', ',')} km`}` : ''}{l.to != null ? ` hasta ${stops[l.to].name}` : ''}</span>
+                    {i === 0 && next?.type === 'ride' && <span className="walk-hint">Sal a las <b>{hm(next.dep - min - 1)}</b> para llegar con margen</span>}
+                    {tight && <span className="walk-warn">⚠ Por las calles son {real.min} min: vas muy justo para el de las {hm(next.dep)}</span>}
+                  </span>
                 </li>
               );
             }

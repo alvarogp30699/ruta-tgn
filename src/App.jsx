@@ -4,6 +4,8 @@ import PlacePicker, { gpsPlace } from './components/PlacePicker.jsx';
 import { JourneyCard, JourneyDetail } from './components/Journey.jsx';
 import StopsTab, { StopBoard } from './components/Stops.jsx';
 import LinesTab, { LineView } from './components/Lines.jsx';
+import Home from './components/Home.jsx';
+import TitleCalc from './components/TitleCalc.jsx';
 import { Swap, Route, Stop, Info, Star, Walk, Chevron, Arrow, Bus, Share } from './components/Icons.jsx';
 import { madridNow, niceDate, norm, store, save, addDays, dur, pad, distM } from './util.js';
 
@@ -38,8 +40,9 @@ export default function App() {
   const [net, setNet] = useState(null);
   const [loadErr, setLoadErr] = useState('');
   const [tab, setTab] = useState('ruta');
-  const [from, setFrom] = useState(() => shared.de || store('from', null));
-  const [to, setTo] = useState(() => shared.a || store('to', null));
+  // al abrir se empieza en el inicio (rutas guardadas); solo un enlace compartido rellena la búsqueda
+  const [from, setFrom] = useState(() => shared.de || null);
+  const [to, setTo] = useState(() => shared.a || null);
   const [picker, setPicker] = useState(null);
   const [when, setWhen] = useState(() => { const n = madridNow(); return { mode: 'now', date: n.date, time: `${pad(Math.floor(n.min / 60))}:${pad(n.min % 60)}` }; });
   const [res, setRes] = useState(null);
@@ -61,8 +64,6 @@ export default function App() {
     }).catch((e) => setLoadErr(e.message));
   }, []);
 
-  useEffect(() => save('from', from), [from]);
-  useEffect(() => save('to', to), [to]);
   useEffect(() => save('favRoutes', favRoutes), [favRoutes]);
   useEffect(() => save('favStops2', favStopsRaw), [favStopsRaw]);
   useEffect(() => save('recents', recents), [recents]);
@@ -154,7 +155,7 @@ export default function App() {
 
   // pantallas de detalle (la línea se abre por encima de todo)
   if (line != null) {
-    return <LineView route={line} routes={net.routes} onBack={() => setLine(null)} onStop={openStopByName} />;
+    return <LineView route={line} routes={net.routes} onBack={() => setLine(null)} onStop={openStopByName} change={(net.changes || []).find((c) => c.id === net.routes[line].id)} />;
   }
   if (sel) {
     return <JourneyDetail j={sel} date={res.date} routes={net.routes} stops={net.stops} from={from} to={to}
@@ -214,22 +215,9 @@ export default function App() {
             </section>
 
             {!(from && to) && (
-              <>
-                {favRoutes.length > 0 && <div className="list-title">Rutas favoritas</div>}
-                {favRoutes.map((f, i) => (
-                  <button key={i} className="row card-row" onClick={() => { setFrom(f.from); setTo(f.to); }}>
-                    <span className="row-ic star"><Star on size={18} /></span>
-                    <span className="row-main"><b>{f.from.label} → {f.to.label}</b></span>
-                    <Chevron size={18} className="muted" />
-                  </button>
-                ))}
-                {favRoutes.length === 0 && (
-                  <div className="tip card">
-                    <b>Busca tu primera ruta</b>
-                    <p>Elige origen y destino: una parada, una calle o tu ubicación. Te diré qué líneas coger, dónde hacer transbordo, a qué hora sale cada una y cuánto cuesta.</p>
-                  </div>
-                )}
-              </>
+              <Home favRoutes={favRoutes} routes={net.routes} settings={settings} asQuery={asQuery}
+                changes={net.changes || []} onChanges={() => setTab('lineas')}
+                onOpen={(f) => { setFrom(f.from); setTo(f.to); }} />
             )}
 
             {from && to && (
@@ -237,6 +225,7 @@ export default function App() {
                 <div className="res-head">
                   <span>{busy ? 'Buscando…' : res ? `${niceDate(res.date || when.date)}${when.mode === 'arr' ? ` · llegar antes de ${when.time}` : ''}` : ''}</span>
                   <span className="res-actions">
+                    <button className="fav-route muted-btn" onClick={() => { setTo(null); setFrom(null); setRes(null); }}>Limpiar</button>
                     <button className="fav-route" onClick={shareSearch} aria-label="Compartir búsqueda"><Share size={16} /></button>
                     <button className={`fav-route ${isFavRoute ? 'on' : ''}`} onClick={toggleFavRoute}><Star on={isFavRoute} size={16} /> {isFavRoute ? 'Guardada' : 'Guardar'}</button>
                   </span>
@@ -262,7 +251,7 @@ export default function App() {
         )}
 
         {tab === 'paradas' && <StopsTab stops={net.groups} routes={net.routes} favStops={favStops} onOpen={setStop} />}
-        {tab === 'lineas' && <LinesTab routes={net.routes} lines={net.lines} onOpen={setLine} />}
+        {tab === 'lineas' && <LinesTab routes={net.routes} lines={net.lines} onOpen={setLine} changes={net.changes || []} />}
 
         {tab === 'info' && (
           <div className="page">
@@ -289,6 +278,8 @@ export default function App() {
                 </div>
               </label>
             </section>
+            <div className="list-title" id="calc">¿Qué título me compensa?</div>
+            <TitleCalc initialZones={res?.journeys?.[0]?.fare?.zones || 1} />
             <div className="list-title">Datos</div>
             <section className="card about">
               <p>Horarios actualizados el <b>{new Date(net.meta.generated).toLocaleString('es-ES', { dateStyle: 'long', timeStyle: 'short' })}</b>, válidos hasta el {niceDate(addDays(net.meta.start, net.meta.days - 1))}.</p>

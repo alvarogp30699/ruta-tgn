@@ -29,7 +29,7 @@ export function prepareNetwork(raw) {
   const towns = raw.towns || [];
   const tz = raw.townZones || null;
   const stops = raw.stops.map(([name, lat, lon, t], i) => ({ i, name, lat, lon, town: towns[t] || '', zone: tz ? (tz[t] || '') : undefined }));
-  const routes = raw.routes.map(([short, long, color, text, mode, agency], i) => ({ i, short, long, color, text, mode, agency }));
+  const routes = raw.routes.map(([short, long, color, text, mode, agency, id], i) => ({ i, short, long, color, text, mode, agency, id: id || `r${i}` }));
   const patterns = raw.patterns.map((p, pi) => {
     const n = p.s.length;
     const trips = p.t.map((t) => {
@@ -92,7 +92,7 @@ export function prepareNetwork(raw) {
   return {
     meta: { generated: raw.generated, start: raw.start, days: raw.days, feeds: raw.feeds, region: raw.region },
     start: ymd(raw.start), stops, routes, patterns, stopPatterns, foot, grid, CELL, svc: raw.svc, hs: raw.hs, stopRoutes,
-    shapes, groups, stopGroup,
+    shapes, groups, stopGroup, changes: raw.changes || [],
   };
 }
 

@@ -121,3 +121,28 @@ export function estimateFare(points, { date, depMin, arrMin, legsCount }) {
     titles, note: t.note, warnings,
   };
 }
+
+/** Tabla de precios vigente para una fecha (YYYY-MM-DD). */
+export const priceTable = (date) => table(date);
+
+/**
+ * Coste al mes de hacer `trips` viajes de `zones` zonas con cada título (y la mejor combinación).
+ * T-10 y T-10/30 valen 10 viajes; T-50/30, 50 viajes en 30 días; T-MES, ilimitado 30 días.
+ */
+export function monthlyCost(trips, zones, date) {
+  const t = table(date).titles;
+  const p = (k) => t[k][Math.min(4, Math.max(1, zones)) - 1];
+  const opts = [
+    { name: 'T-MES', cost: p('T-MES'), detail: 'viajes ilimitados 30 días' },
+    { name: 'T-50/30', cost: Math.ceil(trips / 50) * p('T-50/30'), detail: `${Math.ceil(trips / 50)} × T-50/30` },
+    { name: 'T-10/30', cost: Math.ceil(trips / 10) * p('T-10/30'), detail: `${Math.ceil(trips / 10)} × T-10/30 (personal, 30 días)` },
+    { name: 'T-10', cost: Math.ceil(trips / 10) * p('T-10'), detail: `${Math.ceil(trips / 10)} × T-10 (se puede compartir)` },
+  ];
+  // combinación: T-50/30 + T-10/30 para el resto
+  if (trips > 50) {
+    const k = Math.floor(trips / 50), rest = trips - k * 50;
+    const c = k * p('T-50/30') + Math.ceil(rest / 10) * p('T-10/30');
+    opts.push({ name: 'T-50/30 + T-10/30', cost: c, detail: `${k} × T-50/30 + ${Math.ceil(rest / 10)} × T-10/30` });
+  }
+  return opts.map((o) => ({ ...o, perTrip: o.cost / Math.max(1, trips) })).sort((a, b) => a.cost - b.cost);
+}

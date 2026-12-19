@@ -3,6 +3,7 @@ import { call } from '../api.js';
 import LineBadge from './LineBadge.jsx';
 import MapView from './MapView.jsx';
 import PlacePicker, { gpsPlace } from './PlacePicker.jsx';
+import StopsMap from './StopsMap.jsx';
 import { Back, Locate, Search, Star, Stop, Chevron } from './Icons.jsx';
 import { hm, madridNow, addDays } from '../util.js';
 
@@ -71,10 +72,13 @@ export default function StopsTab({ stops, routes, favStops, onOpen }) {
   const [picker, setPicker] = useState(false);
   const [near, setNear] = useState(null);
   const [msg, setMsg] = useState('');
+  const [mapMode, setMapMode] = useState(false);
+  const [center, setCenter] = useState(null);
   const findNear = async () => {
     setMsg('Buscando tu ubicación…');
     try {
       const p = await gpsPlace();
+      setCenter(p);
       const list = (await call('nearby', { lat: p.lat, lon: p.lon, radius: 800, limit: 12 })).map((n) => ({ ...n, stop: n.group }));
       setNear(list);
       setMsg(list.length ? '' : 'No hay paradas a menos de 800 m');
@@ -82,7 +86,15 @@ export default function StopsTab({ stops, routes, favStops, onOpen }) {
   };
   return (
     <div className="page">
-      <h1 className="page-title">Paradas</h1>
+      <div className="title-row">
+        <h1 className="page-title">Paradas</h1>
+        <div className="seg mini-seg">
+          <button className={!mapMode ? 'on' : ''} onClick={() => setMapMode(false)}>Lista</button>
+          <button className={mapMode ? 'on' : ''} onClick={() => setMapMode(true)}>Mapa</button>
+        </div>
+      </div>
+      {mapMode && <StopsMap stops={stops} routes={routes} center={center} onOpen={onOpen} />}
+      {!mapMode && <>
       <button className="fake-search" onClick={() => setPicker(true)}><Search size={18} /> Buscar parada o estación</button>
       <button className="row card-row" onClick={findNear}>
         <span className="row-ic accent"><Locate size={18} /></span>
@@ -111,6 +123,7 @@ export default function StopsTab({ stops, routes, favStops, onOpen }) {
           </button>
         );
       })}
+      </>}
       {picker && (
         <PlacePicker title="Parada" onlyStops allowGps={false} stops={stops} routes={routes}
           onClose={() => setPicker(false)} onPick={(p) => { setPicker(false); onOpen(stops[p.group]); }} />

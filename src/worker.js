@@ -12,6 +12,7 @@ async function load(url) {
   const lines = net.routes.map((r) => r.i).sort((a, b) => routeOrder(net.routes[a], net.routes[b]));
   return {
     meta: net.meta,
+    changes: net.changes,
     routes: net.routes,
     lines,
     stops: net.stops.map((s) => [s.name, s.lat, s.lon, s.town]),

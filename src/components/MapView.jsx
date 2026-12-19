@@ -10,7 +10,7 @@ const FALLBACK = {
 };
 
 let stylePromise = null;
-function getStyle() {
+export function getStyle() {
   if (!stylePromise) {
     stylePromise = Promise.race([
       fetch(STYLE_URL).then((r) => (r.ok ? STYLE_URL : FALLBACK)),
@@ -38,8 +38,9 @@ function journeyGeo(journey, stops, routes, from, to) {
     } else {
       const a = l.from == null ? [from.lon, from.lat] : coord(l.from);
       const b = l.to == null ? [to.lon, to.lat] : coord(l.to);
+      const line = l.walkGeom && l.walkGeom.length > 1 ? l.walkGeom : [a, b];
       pts.push(a, b);
-      feats.push({ type: 'Feature', properties: { kind: 'walk' }, geometry: { type: 'LineString', coordinates: [a, b] } });
+      feats.push({ type: 'Feature', properties: { kind: 'walk' }, geometry: { type: 'LineString', coordinates: line } });
     }
   });
   return { feats, pts };

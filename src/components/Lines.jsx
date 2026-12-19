@@ -3,9 +3,10 @@ import { call } from '../api.js';
 import LineBadge from './LineBadge.jsx';
 import { Back, Search, Chevron } from './Icons.jsx';
 import { hm, madridNow, niceDate, addDays, norm } from '../util.js';
+import { ChangesList } from './Home.jsx';
 import { agencyShort, isInternalCode, lineTitle, longBadge, lineLabel } from '../lines.js';
 
-export function LineView({ route, routes, onBack, onStop }) {
+export function LineView({ route, routes, onBack, onStop, change }) {
   const today = madridNow();
   const [date, setDate] = useState(today.date);
   const [data, setData] = useState(null);
@@ -13,7 +14,21 @@ export function LineView({ route, routes, onBack, onStop }) {
   const scroller = useRef(null);
   const r = routes[route];
 
-  useEffect(() => { setData(null); call('line', { route, date }).then(setData); }, [route, date]);
+  const [nextDate, setNextDate] = useState(null);
+  useEffect(() => { setData(null); setNextDate(null); call('line', { route, date }).then(setData); }, [route, date]);
+  // si no circula ese día, busca el próximo en que sí
+  useEffect(() => {
+    if (!data || data.some((x) => x.trips.length)) return;
+    let alive = true;
+    (async () => {
+      for (let k = 1; k <= 14; k++) {
+        const d = addDays(date, k);
+        const r = await call('line', { route, date: d });
+        if (r.some((x) => x.trips.length)) { if (alive) setNextDate(d); return; }
+      }
+    })();
+    return () => { alive = false; };
+  }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const d = data?.[dir];
   const nextCol = useMemo(() => {
@@ -38,6 +53,7 @@ export function LineView({ route, routes, onBack, onStop }) {
         </div>
       </header>
       <div className="detail-body flat">
+        {change && <div className="fare-warn change-banner">⚠ Cambios de horario: {change.notes.slice(0, 3).join(' · ')}</div>}
         <div className="day-pick">
           {[0, 1, 2, 3, 4, 5, 6].map((n) => {
             const v = addDays(today.date, n);
@@ -50,7 +66,12 @@ export function LineView({ route, routes, onBack, onStop }) {
           </div>
         )}
         {!data && <p className="empty">Cargando horario…</p>}
-        {d && !d.trips.length && <p className="empty">Esta línea no circula ese día.</p>}
+        {data && !data.some((x) => x.trips.length) && (
+          <div className="card next-day">
+            <span>No circula {niceDate(date).toLowerCase() === 'hoy' ? 'hoy' : `el ${niceDate(date)}`}.{nextDate ? ` Próximo día: ${niceDate(nextDate)}.` : ''}</span>
+            {nextDate && <button className="btn-secondary" onClick={() => setDate(nextDate)}>Ver</button>}
+          </div>
+        )}
         {d && d.trips.length > 0 && (
           <>
             <p className="muted small tt-info">{d.trips.length} salidas · desliza a los lados para ver más</p>
@@ -77,8 +98,9 @@ export function LineView({ route, routes, onBack, onStop }) {
   );
 }
 
-export default function LinesTab({ routes, lines, onOpen }) {
+export default function LinesTab({ routes, lines, onOpen, changes = [] }) {
   const [q, setQ] = useState('');
+  const [showCh, setShowCh] = useState(true);
   const groups = useMemo(() => {
     const tokens = norm(q).split(/\s+/).filter(Boolean);
     const m = new Map();
@@ -96,6 +118,12 @@ export default function LinesTab({ routes, lines, onOpen }) {
   return (
     <div className="page">
       <h1 className="page-title">Líneas</h1>
+      {changes.length > 0 && !q && (
+        <section>
+          <button className="list-title as-btn" onClick={() => setShowCh(!showCh)}>⚠ Cambios de horario · {changes.length} {showCh ? '▾' : '▸'}</button>
+          {showCh && <ChangesList changes={changes.slice(0, 30)} routes={routes} onLine={onOpen} />}
+        </section>
+      )}
       <div className="fake-search real"><Search size={18} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Número, pueblo u operador (p. ej. Plana)" /></div>
       {groups.map(([agency, list]) => (
         <section key={agency}>
