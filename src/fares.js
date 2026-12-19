@@ -61,6 +61,16 @@ function dist(a, b, c, d) {
   return 6371 * Math.hypot(x, y);
 }
 
+const nrm = (t) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/^(el|la|l'|els|les)\s*/, '').trim();
+// municipio (nombre oficial de OSM) -> zona; La Pineda y PortAventura son de Vila-seca/Salou
+const BY_TOWN = new Map(ZONES.filter((z) => !/\(|portaventura|miami/i.test(z.name)).map((z) => [nrm(z.name), z]));
+
+/** Zona de una parada: por su municipio si lo sabemos; si no, por cercanía al centro. */
+export function zoneOf(p) {
+  if (p.town) return BY_TOWN.get(nrm(p.town)) || null;
+  return zoneAt(p.lat, p.lon);
+}
+
 /** Zona de un punto (o null si no está en la tabla). */
 export function zoneAt(lat, lon) {
   let best = null, bd = 1e9;
@@ -86,7 +96,7 @@ export function estimateFare(points, { date, depMin, arrMin, legsCount }) {
   const zones = new Set();
   let unknown = 0;
   for (const p of points) {
-    const z = zoneAt(p.lat, p.lon);
+    const z = zoneOf(p);
     if (z) zones.add(z.zone); else unknown++;
   }
   const warnings = [];

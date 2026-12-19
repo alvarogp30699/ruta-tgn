@@ -10,4 +10,9 @@ console.log('Hospitalet→Vendrell (2027)', f.zones, 'zonas', f.titles[0], f.war
 f = estimateFare([salou, tgn], { date: '2026-12-21', depMin: 23 * 60 + 30, arrMin: 24 * 60 + 10, legsCount: 1 });
 assert.ok(f.warnings.some((w) => w.includes('nocturnos')));
 assert.equal(zoneAt(41.5, 0.5), null);
+// por municipio: Constantí (no está en la tabla) no puede salir como zona de Tarragona
+f = estimateFare([{ ...salou, town: 'Salou' }, { lat: 41.155, lon: 1.215, town: 'Constantí' }], { date: '2026-12-21', depMin: 600, arrMin: 670, legsCount: 2 });
+assert.ok(f.unknown); console.log('Salou→Constantí: zona desconocida marcada', f.zones);
+f = estimateFare([{ ...salou, town: 'Salou' }, { ...hosp, town: "l'Hospitalet de l'Infant" }], { date: '2026-12-21', depMin: 600, arrMin: 670, legsCount: 1 });
+assert.equal(f.zones, 2);
 console.log('OK tarifas');
