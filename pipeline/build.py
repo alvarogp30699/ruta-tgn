@@ -266,12 +266,77 @@ def town_of(munis, lat, lon):
     return ""
 
 
+# ───────────────────────── zonas ATM ─────────────────────────
+
+ZONES_URL = ("https://ca.atm.cat/documents/662112/777552/municipis_per_zona_sector_tarifari_atm_CAT.csv/"
+             "21fb292e-0597-6374-d1ce-e91535584702")
+
+
+def norm_town(name: str) -> str:
+    """«Aleixar, l'» y «l'Aleixar» -> «aleixar»."""
+    import unicodedata
+    n = unicodedata.normalize("NFD", name or "")
+    n = "".join(c for c in n if unicodedata.category(c) != "Mn").lower()
+    if "," in n:                         # forma invertida del CSV
+        a, _, b = n.partition(",")
+        n = f"{b.strip()} {a.strip()}"
+    n = re.sub(r"^(el|la|els|les|l')\s*", "", n.replace("’", "'"))
+    return re.sub(r"[^a-z0-9]", "", n)
+
+
+def fetch_zones(cache_path):
+    """{municipio normalizado: zona} de la ATM Camp de Tarragona (CSV oficial de atm.cat)."""
+    text = None
+    for attempt in range(3):
+        try:
+            log(f"  ↓ zonas ATM (intento {attempt + 1})")
+            req = urllib.request.Request(ZONES_URL, headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                raw = r.read()
+            text = raw.decode("utf-8-sig", errors="replace")
+            if "Municipi" not in text:
+                raise ValueError("no parece el CSV de zonas")
+            with open(cache_path, "w", encoding="utf-8") as fh:
+                fh.write(text)
+            break
+        except Exception as e:  # noqa: BLE001
+            log(f"    fallo: {e}")
+            time.sleep(3)
+    if text is None and os.path.exists(cache_path):
+        log("  (uso la copia en caché de las zonas)")
+        with open(cache_path, encoding="utf-8") as fh:
+            text = fh.read()
+    zones = {}
+    if not text:
+        return zones
+    for row in csv.reader(io.StringIO(text), delimiter=";"):
+        if len(row) < 6 or row[4].strip() != "Tarragona":
+            continue
+        z = row[5].strip().replace(",", ".")
+        if z and "fora" not in z.lower():
+            zones[norm_town(row[1])] = z
+    return zones
+
+
+def zone_for(zones, town):
+    if not town or not zones:
+        return ""
+    k = norm_town(town)
+    if k in zones:
+        return zones[k]
+    for name, z in zones.items():          # «Vandellòs i l'Hospitalet» vs «… de l'Infant»
+        if name.startswith(k) or k.startswith(name):
+            return z
+    return ""
+
+
 # ───────────────────────── construcción ─────────────────────────
 
 class Builder:
     def __init__(self, cfg: dict, start: date, munis=None):
         self.cfg = cfg
         self.munis = munis or []
+        self.zones = {}
         self.town_cache = {}
         bb = cfg["region"]["bbox"]
         self.bbox = (bb["minLat"], bb["maxLat"], bb["minLon"], bb["maxLon"])
@@ -289,6 +354,7 @@ class Builder:
         self.patterns = {}       # (route_idx, tuple(stops)) -> list of trips
         self.feed_stats = []
         self.shape_pts = {}      # (feed, shape_id) -> [(lat, lon)]
+        self.trip_keys = {}      # (origen, hora, destino, hora, días) -> feed (para quitar duplicados entre fuentes)
         self.pattern_shape = {}  # pattern key -> (feed, shape_id)
 
     def in_bbox(self, lat, lon):
@@ -413,6 +479,7 @@ class Builder:
             st[tid].append((seq, sid, parse_time(r.get("arrival_time")), parse_time(r.get("departure_time"))))
 
         kept_trips = 0
+        dup = 0
         used_routes = set()
         for tid, rows in st.items():
             rows.sort(key=lambda x: x[0])
@@ -465,6 +532,14 @@ class Builder:
                 continue
 
             trip = trips[tid]
+            # el mismo tren puede venir en dos ficheros (Rodalies y Media Distancia de Renfe)
+            nm = lambda i: re.sub(r"[^a-z0-9]", "", self.stops[i][0].lower())
+            dkey = (nm(seq[0][0]), seq[0][2], nm(seq[-1][0]), seq[-1][1], services[trip["service_id"]])
+            owner = self.trip_keys.get(dkey)
+            if owner is not None and owner != fid:
+                dup += 1
+                continue
+            self.trip_keys[dkey] = fid
             rid = trip["route_id"]
             rkey = f"{fid}:{rid}"
             if rkey not in self.route_index:
@@ -509,7 +584,8 @@ class Builder:
             "routes": len(used_routes),
             "trips": kept_trips,
         })
-        log(f"  → {kept_trips} viajes y {len(used_routes)} líneas en la provincia")
+        log(f"  → {kept_trips} viajes y {len(used_routes)} líneas en la provincia"
+            + (f" ({dup} repetidos de otra fuente, descartados)" if dup else ""))
 
     def footpaths(self):
         w = self.cfg.get("walk", {})
@@ -607,6 +683,7 @@ class Builder:
             "feeds": self.feed_stats,
             "stops": self.stops,
             "towns": towns,
+            "townZones": [zone_for(self.zones, t) for t in towns] if self.zones else None,
             "routes": self.routes,
             "svc": self.svc,
             "hs": self.headsigns,
@@ -716,6 +793,12 @@ def main():
     munis = parse_municipalities(muni_data)
     log(f"  {len(munis)} municipios" if munis else "  AVISO: sin municipios, se usa solo el rectángulo de feeds.json")
     b = Builder(cfg, start, munis)
+    if args.towns:
+        b.zones = {}
+    else:
+        log("• Zonas tarifarias ATM")
+        b.zones = fetch_zones(os.path.join(CACHE_DIR, "zonas_atm.csv"))
+        log(f"  {len(b.zones)} municipios con zona")
 
     sources = []  # (id, meta, path)
     if args.gtfs:
@@ -744,6 +827,8 @@ def main():
         b.add_feed(fid, meta, path)
 
     data = b.result()
+    known = sum(1 for z in (data["townZones"] or []) if z)
+    log(f"  zona ATM conocida en {known} de {len(data['towns'])} municipios con parada")
     prev = None
     if args.prev and os.path.exists(args.prev):
         try:

@@ -4,7 +4,7 @@ import LineBadge from './LineBadge.jsx';
 import MapView from './MapView.jsx';
 import { Back, Walk, Chevron, Bell, Share, ModeIcon, Locate } from './Icons.jsx';
 import { hm, dur, dayOffset, addDays, niceDate, pad, euro } from '../util.js';
-import { agencyShort, lineLabel } from '../lines.js';
+import { agencyShort, lineLabel, lineTitle } from '../lines.js';
 
 function DayTag({ m }) {
   const d = dayOffset(m);
@@ -128,7 +128,7 @@ export function JourneyDetail({ j, date, routes, stops, from, to, onBack, onLine
                   <span className="tl-time" /><span className="tl-line solid" />
                   <span className="tl-text">
                     <span className="ride-head"><button onClick={() => onLine?.(l.route)} className="badge-btn"><LineBadge route={r} /></button> <span className="dir">dirección {l.headsign}</span></span>
-                    <span className="ride-sub"><ModeIcon mode={r.mode} size={14} /> {r.long || r.short}{r.agency ? ` · ${agencyShort(r.agency)}` : ''}</span>
+                    <span className="ride-sub"><ModeIcon mode={r.mode} size={14} /> {lineTitle(r)}{r.agency ? ` · ${agencyShort(r.agency)}` : ''}</span>
                     {mid.length > 0 && (
                       <button className="link-btn" onClick={() => setOpen({ ...open, [i]: !open[i] })}>
                         {open[i] ? 'Ocultar' : 'Ver'} {mid.length} parada{mid.length > 1 ? 's' : ''} intermedia{mid.length > 1 ? 's' : ''} · {l.arr - l.dep} min
@@ -165,7 +165,7 @@ export function JourneyDetail({ j, date, routes, stops, from, to, onBack, onLine
               </ul>
             )}
             {j.fare.warnings?.map((w, i) => <p key={i} className="fare-warn">{w}</p>)}
-            <p className="muted small">{j.fare.note || ''}{j.fare.note ? '. ' : ''}El billete sencillo lo vende cada operador y su precio varía. Un mismo título ATM permite transbordos durante 1 h 15 min.</p>
+            <p className="muted small">{j.fare.note || ''}{j.fare.note ? '. ' : ''}El billete sencillo lo vende cada operador y su precio varía. Un mismo título ATM permite transbordos durante 1 h 15 min (1 zona), 1 h 30 min (2) o 1 h 45 min (3).</p>
           </section>
         )}
         <p className="disclaimer">Horarios programados según los datos oficiales. Pueden variar por tráfico o incidencias.</p>

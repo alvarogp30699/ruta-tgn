@@ -26,12 +26,41 @@ export function shortRoute(long = '') {
   return `${first} – ${last}`;
 }
 
-export function lineLabel(r) {
-  if (!r) return '';
-  if (isInternalCode(r)) return shortRoute(r.long) || r.short || '?';
-  return r.short;
+/**
+ * Las líneas de la Generalitat llevan el número público dentro del nombre:
+ * «(e5) Reus - Salou», «(N1) Reus - Tarragona (SN)», «(Clic.cat) TA5 La Pobla… - Gandesa».
+ */
+const cache = new Map();
+export function parseLong(long = '') {
+  if (cache.has(long)) return cache.get(long);
+  let code = null, rest = long.trim();
+  const m = rest.match(/^\(([^)]{1,10})\)\s*(.*)$/);
+  if (m) {
+    if (/clic/i.test(m[1])) {
+      const t = m[2].match(/^([A-Z]{1,3}\d{1,3}[a-z]?)\s+(.*)$/);
+      if (t) { code = t[1]; rest = t[2]; } else rest = m[2];
+    } else if (m[1].length <= 6) { code = m[1]; rest = m[2]; }
+  }
+  const night = /\(SN\)/.test(rest);
+  rest = rest.replace(/\s*\(SN\)/, '').replace(/\bECT\b/g, 'Estació del Camp').replace(/\s{2,}/g, ' ').trim();
+  const out = { code, rest, night };
+  cache.set(long, out);
+  return out;
 }
 
+export function lineLabel(r) {
+  if (!r) return '';
+  if (!isInternalCode(r)) return r.short;
+  const p = parseLong(r.long);
+  return p.code || shortRoute(p.rest) || r.short || '?';
+}
+
+/** ¿El distintivo es largo (recorrido) en vez de un número corto? */
+export const longBadge = (r) => isInternalCode(r) && !parseLong(r.long).code;
+
 export function lineTitle(r) {
-  return r.long || r.short || agencyShort(r.agency);
+  if (!r) return '';
+  if (!isInternalCode(r)) return r.long || r.short || agencyShort(r.agency);
+  const p = parseLong(r.long);
+  return `${p.rest || r.short}${p.night ? ' · nocturno' : ''}`;
 }

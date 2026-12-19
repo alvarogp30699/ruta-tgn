@@ -68,6 +68,7 @@ const BY_TOWN = new Map(ZONES.filter((z) => !/\(|portaventura|miami/i.test(z.nam
 
 /** Zona de una parada: por su municipio si lo sabemos; si no, por cercanía al centro. */
 export function zoneOf(p) {
+  if (p.zone !== undefined) return p.zone ? { zone: p.zone } : null;   // zona oficial (CSV de la ATM)
   if (p.town) return BY_TOWN.get(nrm(p.town)) || null;
   return zoneAt(p.lat, p.lon);
 }
@@ -110,8 +111,9 @@ export function estimateFare(points, { date, depMin, arrMin, legsCount }) {
   const h = (((depMin % 1440) + 1440) % 1440) / 60;
   const ha = (((arrMin % 1440) + 1440) % 1440) / 60;
   if (h >= 23 || h < 6 || ha >= 23 || ha < 6) warnings.push('Los títulos ATM no valen en los buses nocturnos (23 h – 6 h)');
-  if (legsCount > 1 && arrMin - depMin > 75) warnings.push('El transbordo gratuito es dentro de 1 h 15 min; puede que se cobre otro viaje');
-  if (unknown) warnings.push('Parte del recorrido está en municipios sin zona en la tabla: el número de zonas puede ser mayor');
+  const limit = [75, 90, 105, 105][n - 1];
+  if (legsCount > 1 && arrMin - depMin > limit) warnings.push(`Con ${n} zona${n > 1 ? 's' : ''} el transbordo gratuito es dentro de ${limit === 75 ? '1 h 15 min' : limit === 90 ? '1 h 30 min' : '1 h 45 min'}; puede que se cobre otro viaje`);
+  if (unknown) warnings.push('Parte del recorrido está fuera del sistema integrado ATM o sin zona conocida: el precio puede ser otro');
   if (t.estimated) warnings.push('Precios 2027 parcialmente estimados');
   return {
     zones: n, zoneList: [...zones].sort(), unknown: unknown > 0,

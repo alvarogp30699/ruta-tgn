@@ -27,7 +27,8 @@ const ymd = (s) => { const [y, m, d] = s.split('-').map(Number); return [y, m - 
 /** Prepara la red a partir del JSON generado por pipeline/build.py */
 export function prepareNetwork(raw) {
   const towns = raw.towns || [];
-  const stops = raw.stops.map(([name, lat, lon, t], i) => ({ i, name, lat, lon, town: towns[t] || '' }));
+  const tz = raw.townZones || null;
+  const stops = raw.stops.map(([name, lat, lon, t], i) => ({ i, name, lat, lon, town: towns[t] || '', zone: tz ? (tz[t] || '') : undefined }));
   const routes = raw.routes.map(([short, long, color, text, mode, agency], i) => ({ i, short, long, color, text, mode, agency }));
   const patterns = raw.patterns.map((p, pi) => {
     const n = p.s.length;

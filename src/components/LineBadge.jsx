@@ -1,9 +1,9 @@
 import { ModeIcon } from './Icons.jsx';
-import { lineLabel, isInternalCode } from '../lines.js';
+import { lineLabel, longBadge } from '../lines.js';
 
 export default function LineBadge({ route, size = 'md', icon = true }) {
   if (!route) return null;
-  const long = isInternalCode(route);
+  const long = longBadge(route);
   return (
     <span className={`badge badge-${size} ${long ? 'badge-long' : ''}`} style={{ background: `#${route.color}`, color: `#${route.text}` }}
       title={route.long}>
