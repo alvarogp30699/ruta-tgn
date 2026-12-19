@@ -1,6 +1,7 @@
 // Comprobación rápida con los datos reales: que carguen y que salgan rutas entre ciudades grandes.
 import { readFileSync } from 'node:fs';
 import { prepareNetwork, plan } from '../src/router/raptor.js';
+import { lineLabel, agencyShort } from '../src/lines.js';
 
 const net = prepareNetwork(JSON.parse(readFileSync(process.argv[2] || 'public/data/network.json', 'utf8')));
 console.log(`${net.stops.length} paradas, ${net.routes.length} líneas, ${net.patterns.length} recorridos`);
@@ -32,7 +33,7 @@ const ex = plan(net, { lat: places.Salou[0], lon: places.Salou[1] }, { lat: plac
 const hm = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 lines.push('', `### Ejemplo: Salou → Reus, ${date} 09:00`);
 for (const j of ex.journeys) {
-  lines.push(`- ${hm(j.dep)} → ${hm(j.arr)}: ` + j.legs.map((l) => (l.type === 'walk' ? `🚶${l.min}′` : `**${net.routes[l.route].short}** (${net.routes[l.route].agency}) ${net.stops[l.from].name} → ${net.stops[l.to].name}`)).join(' · '));
+  lines.push(`- ${hm(j.dep)} → ${hm(j.arr)}: ` + j.legs.map((l) => (l.type === 'walk' ? `🚶${l.min}′` : `**${lineLabel(net.routes[l.route])}** (${agencyShort(net.routes[l.route].agency)}) ${net.stops[l.from].name} → ${net.stops[l.to].name}`)).join(' · '));
 }
 const perTown = new Map();
 for (const g of net.groups) perTown.set(g.town || '(sin municipio)', (perTown.get(g.town || '(sin municipio)') || 0) + 1);

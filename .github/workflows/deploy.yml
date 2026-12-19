@@ -26,6 +26,13 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Caché de municipios (por si OpenStreetMap no responde)
+        uses: actions/cache@v4
+        with:
+          path: pipeline/.cache/municipios.json
+          key: municipios-${{ github.run_id }}
+          restore-keys: municipios-
+
       - name: Descargar y preparar horarios (GTFS)
         run: python pipeline/build.py
 
