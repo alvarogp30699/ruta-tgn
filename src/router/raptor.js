@@ -150,6 +150,10 @@ export function findGroup(net, name, lat, lon) {
 }
 
 function endpoint(net, pt, maxWalkM) {
+  if (pt.town) {
+    const list = net.stops.filter((s) => s.town === pt.town).map((s) => ({ stop: s.i, dist: 0, walk: 0 }));
+    if (list.length) return { lat: pt.lat, lon: pt.lon, list, town: true };
+  }
   const g = pt.name ? findGroup(net, pt.name, pt.lat, pt.lon) : null;
   if (g) {
     // parada elegida: sus andenes cuentan como 0 min y las pegadas, andando
@@ -300,7 +304,16 @@ function reconstruct(net, rounds, k, stop, egressWalk) {
   return finishJourney(legs);
 }
 
-function finishJourney(legs) {
+function finishJourney(rawLegs) {
+  const legs = [];
+  for (const l of rawLegs) {
+    const prev = legs[legs.length - 1];
+    if (l.type === 'walk' && prev && prev.type === 'walk') {
+      prev.min += l.min;
+      prev.to = l.to;
+      if (l.final) prev.final = true;
+    } else legs.push({ ...l });
+  }
   const rides = legs.filter((l) => l.type === 'ride');
   if (!rides.length) return null;
   // horas de los tramos a pie
@@ -365,7 +378,7 @@ export function plan(net, from, to, opts) {
   if (!B.list.length) return { error: 'destino', journeys: [] };
 
   const direct = distM(A.lat, A.lon, B.lat, B.lon);
-  const walkOnly = direct <= 2500 ? walkMin(direct) : null;
+  const walkOnly = direct <= 2500 && !A.town && !B.town ? walkMin(direct) : null;
 
   const found = [];
   if (!opts.arriveBy) {

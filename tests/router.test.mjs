@@ -62,4 +62,11 @@ const g = legGeometry(net, 0, 0, 2);
 console.log('Puntos del trazado:', g.length);
 assert.ok(g.length > 3);
 
+// 11) destino = municipio entero
+r = plan(net, P('Cambrils - Port'), { town: 'Reus', lat: 41.15, lon: 1.11 }, { date: '2026-12-21', time: 480 });
+console.log('Cambrils→(municipio) Reus'); r.journeys.forEach((j) => console.log('  ', show(j)));
+assert.ok(r.journeys.length && r.journeys.every((j) => net.stops[j.legs.filter((l) => l.type === 'ride').at(-1).to].town === 'Reus'));
+// 12) nunca dos tramos a pie seguidos
+for (const j of r.journeys) j.legs.forEach((l, i) => assert.ok(!(l.type === 'walk' && j.legs[i + 1]?.type === 'walk')));
+
 console.log('\nOK, todas las pruebas pasan');

@@ -46,6 +46,19 @@ lines.push('', '### Muestra de líneas (código · nombre largo · operador)', '
 const sample = net.routes.filter((r) => /plana|emt|reus transport|renfe/i.test(r.agency));
 const seenAg = new Map();
 for (const r of sample) { const n = seenAg.get(r.agency) || 0; if (n < 12) { lines.push(`- \`${r.short}\` · ${r.long} · ${r.agency}`); seenAg.set(r.agency, n + 1); } }
+const modeCount = {};
+for (const r of net.routes) modeCount[r.mode] = (modeCount[r.mode] || 0) + 1;
+lines.push('', `### Modos: ${Object.entries(modeCount).map(([m, n]) => `${m} ${n}`).join(' · ')}`);
+const fmt = (j) => `${hm(j.dep)}→${hm(j.arr)} ` + j.legs.filter((l) => l.type === 'ride').map((l) => `${net.routes[l.route].mode}:${lineLabel(net.routes[l.route])}`).join(' + ');
+for (const modes of ['all', 'bus']) {
+  const rr = plan(net, { lat: places.Salou[0], lon: places.Salou[1] }, { lat: places.Tarragona[0], lon: places.Tarragona[1] }, { date, time: 9 * 60, maxWalkM: 1500, modes });
+  lines.push(`- Salou → Tarragona (${modes}): ${rr.journeys.map(fmt).join(' | ')}`);
+  if (modes === 'bus' && rr.journeys.some((j) => j.legs.some((l) => l.type === 'ride' && net.routes[l.route].mode !== 'bus'))) { console.error('«Solo bus» deja pasar trenes'); process.exit(1); }
+}
+const salouTown = net.groups.find((g) => g.town === 'Salou');
+const ct = plan(net, { lat: salouTown.lat, lon: salouTown.lon }, { town: 'Constantí', lat: 41.155, lon: 1.215 }, { date, time: 10 * 60 + 25, maxWalkM: 1000 });
+lines.push('', `### Salou → Constantí (municipio), ${date} 10:25`);
+ct.journeys.forEach((j) => lines.push(`- ${hm(j.dep)} → ${hm(j.arr)}: ` + j.legs.map((l) => (l.type === 'walk' ? `🚶${l.min}′` : `**${lineLabel(net.routes[l.route])}** ${net.stops[l.from].name} → ${net.stops[l.to].name} (${net.stops[l.to].town})`)).join(' · ')));
 const txt = lines.join('\n');
 console.log(txt);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, txt + '\n');

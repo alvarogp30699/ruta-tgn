@@ -41,8 +41,11 @@ async function geocode(q, signal) {
   return js.features.map((f) => {
     const p = f.properties;
     const main = [p.name, p.street && p.housenumber ? `${p.street} ${p.housenumber}` : p.street].filter(Boolean)[0] || p.city;
-    const sub = [p.street && p.name ? p.street : null, p.city || p.town || p.village, p.county].filter(Boolean).join(', ');
-    return { kind: 'address', label: main, sub, lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] };
+    const city = p.city || p.town || p.village || p.district || '';
+    // la población forma parte del nombre: «Constantí» a secas puede ser una calle de Reus
+    const label = city && city !== main ? `${main}, ${city}` : main;
+    const sub = [p.street && p.name ? p.street : null, p.county].filter(Boolean).join(', ');
+    return { kind: 'address', label, sub, lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], osmType: p.osm_value };
   });
 }
 
@@ -65,6 +68,20 @@ export default function PlacePicker({ title, stops, routes, favorites = [], rece
   useEffect(() => { setTimeout(() => inputRef.current?.focus(), 60); }, []);
 
   const found = useMemo(() => searchStops(stops, q), [stops, q]);
+  // municipios que coinciden con lo escrito (destino = cualquier parada del pueblo)
+  const townHits = useMemo(() => {
+    const nq = norm(q).trim();
+    if (nq.length < 2 || onlyStops) return [];
+    const m = new Map();
+    for (const s of stops) {
+      if (!s.tnorm || !s.tnorm.startsWith(nq)) continue;
+      const t = m.get(s.town) || { town: s.town, n: 0, lat: 0, lon: 0 };
+      t.n++; t.lat += s.lat; t.lon += s.lon;
+      m.set(s.town, t);
+    }
+    return [...m.values()].map((t) => ({ ...t, lat: t.lat / t.n, lon: t.lon / t.n }))
+      .sort((a, b) => (norm(a.town) === nq ? -1 : 0) - (norm(b.town) === nq ? -1 : 0) || b.n - a.n).slice(0, 3);
+  }, [stops, q, onlyStops]);
   const stopHits = found.list;
 
   useEffect(() => {
@@ -110,6 +127,13 @@ export default function PlacePicker({ title, stops, routes, favorites = [], rece
           <button key={`r${i}`} className="row" onClick={() => onPick(f)}>
             <span className="row-ic"><Clock size={18} /></span>
             <span className="row-main"><b>{f.label}</b>{f.sub && <small>{f.sub}</small>}</span>
+          </button>
+        ))}
+        {townHits.length > 0 && <div className="list-title">Municipios</div>}
+        {townHits.map((t) => (
+          <button key={`t${t.town}`} className="row" onClick={() => onPick({ kind: 'town', town: t.town, label: t.town, sub: 'municipio', lat: t.lat, lon: t.lon })}>
+            <span className="row-ic accent"><Pin size={18} /></span>
+            <span className="row-main"><b>{t.town}</b><small>Municipio · la parada más cómoda de las {t.n}</small></span>
           </button>
         ))}
         {found.towns.length > 0 && (

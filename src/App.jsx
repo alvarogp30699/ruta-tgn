@@ -10,12 +10,13 @@ import { madridNow, niceDate, norm, store, save, addDays, dur, pad, distM } from
 const DATA_URL = new URL('data/network.json', document.baseURI).href;
 
 // ── enlaces compartibles: ?de=lat,lon,nombre&a=lat,lon,nombre ──
-const encPlace = (p) => `${p.lat.toFixed(5)},${p.lon.toFixed(5)},${p.kind === 'stop' ? 's' : 'a'},${p.label}`;
+const encPlace = (p) => `${p.lat.toFixed(5)},${p.lon.toFixed(5)},${p.kind === 'stop' ? 's' : p.kind === 'town' ? 't' : 'a'},${p.kind === 'town' ? p.town : p.label}`;
 function decPlace(v) {
   if (!v) return null;
   const [lat, lon, k, ...rest] = v.split(',');
   const label = rest.join(',');
   if (!label || Number.isNaN(+lat) || Number.isNaN(+lon)) return null;
+  if (k === 't') return { kind: 'town', town: label, label, sub: 'municipio', lat: +lat, lon: +lon };
   return { kind: k === 's' ? 'stop' : 'address', label, lat: +lat, lon: +lon };
 }
 function shareLink(from, to) {
@@ -86,7 +87,7 @@ export default function App() {
     if (p.kind === 'gps') return;
     setRecents((r) => [p, ...r.filter((x) => x.label !== p.label)].slice(0, 6));
   };
-  const asQuery = (p) => (p.kind === 'stop' ? { name: p.label, lat: p.lat, lon: p.lon } : { lat: p.lat, lon: p.lon });
+  const asQuery = (p) => (p.kind === 'stop' ? { name: p.label, lat: p.lat, lon: p.lon } : p.kind === 'town' ? { town: p.town, lat: p.lat, lon: p.lon } : { lat: p.lat, lon: p.lon });
 
   async function search(opts = {}) {
     if (!from || !to || !net) return;
