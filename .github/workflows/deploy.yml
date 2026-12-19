@@ -8,7 +8,7 @@ on:
     - cron: "17 3 * * *"   # cada día a las 03:17 UTC (04:17/05:17 en Salou)
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -33,8 +33,13 @@ jobs:
           key: municipios-${{ github.run_id }}
           restore-keys: municipios-
 
+      - name: Datos de la ejecución anterior (para detectar cambios)
+        run: |
+          mkdir -p pipeline/.cache
+          git fetch --depth=1 origin datos && git show origin/datos:network.json > pipeline/.cache/prev.json || echo "Sin datos anteriores"
+
       - name: Descargar y preparar horarios (GTFS)
-        run: python pipeline/build.py
+        run: python pipeline/build.py --prev pipeline/.cache/prev.json
 
       - uses: actions/setup-node@v4
         with:
@@ -45,6 +50,14 @@ jobs:
       - name: Comprobar el buscador con los datos reales
         run: node tests/smoke.test.mjs public/data/network.json
       - run: npm run build
+
+      - name: Guardar los datos en la rama «datos»
+        run: |
+          rm -rf /tmp/datos && mkdir /tmp/datos && cp public/data/network.json /tmp/datos/
+          cd /tmp/datos && git init -q -b datos
+          git -c user.name="ruta-tgn bot" -c user.email="actions@users.noreply.github.com" add network.json
+          git -c user.name="ruta-tgn bot" -c user.email="actions@users.noreply.github.com" commit -qm "Datos $(date -u +%F)"
+          git push -fq "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" datos
 
       - uses: actions/upload-pages-artifact@v3
         with:

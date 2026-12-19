@@ -479,6 +479,7 @@ class Builder:
                     norm_color(rr.get("route_text_color"), "FFFFFF"),
                     mode,
                     agencies.get(rr.get("agency_id", ""), default_agency) or meta.get("name", ""),
+                    rkey,
                 ])
             ridx = self.route_index[rkey]
             used_routes.add(ridx)
@@ -615,6 +616,82 @@ class Builder:
         }
 
 
+# ───────────────────────── cambios respecto a ayer ─────────────────────────
+
+DIAS = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]
+MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+
+
+def nice(d: date) -> str:
+    return f"{DIAS[d.weekday()]} {d.day} {MESES[d.month - 1]}"
+
+
+def signature(data, first_day: date, days: int):
+    """{route_id: {fecha: (n_salidas, primera, última)}} para los próximos días."""
+    start = date.fromisoformat(data["start"])
+    out = defaultdict(dict)
+    acc = defaultdict(lambda: [0, 10 ** 9, -1])
+    for p in data["patterns"]:
+        r = data["routes"][p["r"]]
+        rid = r[6] if len(r) > 6 else None
+        if not rid:
+            continue
+        for t in p["t"]:
+            bits = data["svc"][t[0]]
+            for k in range(days):
+                d = first_day + timedelta(days=k)
+                i = (d - start).days
+                if 0 <= i < len(bits) and bits[i] == "1":
+                    a = acc[(rid, d)]
+                    a[0] += 1
+                    a[1] = min(a[1], t[2])
+                    a[2] = max(a[2], t[2])
+    for (rid, d), (n, lo, hi) in acc.items():
+        out[rid][d] = (n, lo, hi)
+    return out
+
+
+def detect_changes(prev, new, today: date, horizon=21):
+    """Compara con los datos de ayer. Devuelve lista de cambios por línea."""
+    if not prev or "routes" not in prev:
+        return []
+    names = {r[6]: r for r in new["routes"] if len(r) > 6}
+    pnames = {r[6]: r for r in prev["routes"] if len(r) > 6}
+    a, b = signature(prev, today, horizon), signature(new, today, horizon)
+    # solo fechas que estaban dentro de los datos de ayer
+    pend = date.fromisoformat(prev["start"]) + timedelta(days=prev["days"] - 1)
+    out = []
+    for rid in sorted(set(a) | set(b)):
+        dates, notes = [], []
+        for k in range(horizon):
+            d = today + timedelta(days=k)
+            if d > pend:
+                break
+            x, y = a.get(rid, {}).get(d, (0, 0, 0)), b.get(rid, {}).get(d, (0, 0, 0))
+            if x[0] != y[0]:
+                dates.append(d)
+                notes.append(f"{nice(d)}: {x[0]} → {y[0]} salidas")
+            elif x[0] and (abs(x[1] - y[1]) > 5 or abs(x[2] - y[2]) > 5):
+                dates.append(d)
+                notes.append(f"{nice(d)}: cambian las horas de la primera o la última salida")
+        if not dates:
+            continue
+        r = names.get(rid) or pnames.get(rid)
+        kind = "nueva" if rid not in pnames else "suprimida" if rid not in names else "cambio"
+        out.append({"id": rid, "short": r[0], "long": r[1], "agency": r[5], "kind": kind,
+                    "from": dates[0].isoformat(), "detected": today.isoformat(), "notes": notes[:6]})
+    return out
+
+
+def merge_changes(prev, fresh, today: date, keep_days=10):
+    """Conserva los avisos de días anteriores durante unos días (si no se han repetido)."""
+    old = (prev or {}).get("changes", []) if prev else []
+    ids = {c["id"] for c in fresh}
+    kept = [c for c in old if c["id"] not in ids and
+            (today - date.fromisoformat(c.get("detected", today.isoformat()))).days < keep_days]
+    return (fresh + kept)[:200]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default=CONFIG_PATH)
@@ -622,6 +699,7 @@ def main():
     ap.add_argument("--gtfs", nargs="*", help="GTFS locales (id=ruta.zip o ruta.zip)")
     ap.add_argument("--start", help="Fecha inicial YYYY-MM-DD (por defecto ayer)")
     ap.add_argument("--towns", help="JSON de Overpass con los municipios (en vez de descargarlo)")
+    ap.add_argument("--prev", help="network.json de la ejecución anterior (para detectar cambios)")
     args = ap.parse_args()
 
     with open(args.config, encoding="utf-8") as fh:
@@ -666,6 +744,19 @@ def main():
         b.add_feed(fid, meta, path)
 
     data = b.result()
+    prev = None
+    if args.prev and os.path.exists(args.prev):
+        try:
+            with open(args.prev, encoding="utf-8") as fh:
+                prev = json.load(fh)
+        except Exception as e:  # noqa: BLE001
+            log(f"  (no se pudo leer --prev: {e})")
+    today = today_madrid()
+    fresh = detect_changes(prev, data, today)
+    data["changes"] = merge_changes(prev, fresh, today)
+    log(f"• Cambios de horario respecto a ayer: {len(fresh)} líneas ({len(data['changes'])} avisos activos)")
+    for c in fresh[:15]:
+        log(f"  - {c['short']} {c['long']} ({c['kind']}): {'; '.join(c['notes'][:2])}")
     if not data["patterns"]:
         log("ERROR: no ha salido ningún viaje dentro de la zona")
         sys.exit(1)
