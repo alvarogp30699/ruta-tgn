@@ -20,6 +20,7 @@ export const ZONES = [
   { name: 'Mont-roig del Camp', zone: '2.1', lat: 41.0870, lon: 0.9580, r: 3 },
   { name: 'Miami Platja', zone: '2.1', lat: 41.0300, lon: 0.9900, r: 3.5 },
   { name: "L'Hospitalet de l'Infant", zone: '2.1', lat: 40.9930, lon: 0.9230, r: 3.5 },
+  { name: "Vandellòs i l'Hospitalet", zone: '2.1', lat: 40.9930, lon: 0.9230, r: 0 }, // nombre del municipio en OSM
   // zona 2.4
   { name: 'El Vendrell', zone: '2.4', lat: 41.2190, lon: 1.5350, r: 3.5 },
   { name: "L'Arboç", zone: '2.4', lat: 41.2650, lon: 1.6000, r: 2 },
