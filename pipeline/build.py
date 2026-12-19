@@ -148,19 +148,22 @@ class Gtfs:
         return name in self.names
 
     def rows(self, name):
+        """Lee un CSV del zip en streaming (los GTFS grandes ocupan cientos de MB)."""
         if name not in self.names:
             return
         with self.zf.open(self.names[name]) as fh:
-            raw = fh.read()
-        for enc in ("utf-8-sig", "latin-1"):
-            try:
-                text = raw.decode(enc)
-                break
-            except UnicodeDecodeError:
-                continue
-        reader = csv.DictReader(io.StringIO(text))
-        for row in reader:
-            yield {(k or "").strip(): (v or "").strip() for k, v in row.items()}
+            head = fh.read(65536)
+        enc = "utf-8-sig"
+        try:
+            head.decode("utf-8")
+        except UnicodeDecodeError as e:
+            if e.start < len(head) - 4:   # no es un carácter cortado al final del bloque
+                enc = "latin-1"
+        with self.zf.open(self.names[name]) as fh:
+            text = io.TextIOWrapper(fh, encoding=enc, errors="replace", newline="")
+            reader = csv.DictReader(text)
+            for row in reader:
+                yield {(k or "").strip(): (v or "").strip() for k, v in row.items()}
 
 
 def download(feed: dict) -> str | None:
@@ -268,8 +271,15 @@ class Builder:
         default_agency = next(iter(agencies.values()), meta.get("name", ""))
 
         routes = {}
+        flt = (meta.get("agencyFilter") or "").lower()
         for r in g.rows("routes.txt"):
+            if flt:
+                ag = (agencies.get(r.get("agency_id", ""), default_agency) or "").lower()
+                if flt not in ag:
+                    continue
             routes[r["route_id"]] = r
+        if flt:
+            log(f"  líneas del operador «{flt}»: {len(routes)}")
 
         services = self.services(g)
         log(f"  servicios activos en la ventana: {len(services)}")

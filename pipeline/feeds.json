@@ -38,12 +38,12 @@
     {
       "id": "reu",
       "name": "Reus Transport (bus urbano de Reus)",
-      "attribution": "Reus Transport / Punto de Acceso Nacional (MITMA)",
+      "attribution": "Reus Transport · GTFS agregado ATM / T-mobilitat",
       "required": false,
       "urls": [
-        "https://api.sparelabs.com/v1/gtfs/generate/organization/78112279-c065-4987-be69-bc18ab604142",
-        "https://files.mobilitydatabase.org/mdb-3081/latest.zip"
-      ]
+        "https://files.mobilitydatabase.org/mdb-2826/latest.zip"
+      ],
+      "agencyFilter": "reus transport"
     },
     {
       "id": "rod",
