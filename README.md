@@ -6,7 +6,9 @@ de A a B, qué línea coger, a qué hora, dónde hacer transbordo y cuánto se c
 - **Datos oficiales y gratuitos** (GTFS): autobuses interurbanos de la Generalitat
   (incluida Empresa Plana), EMT Tarragona, Reus Transport (bus urbano de Reus) y Renfe
   (Rodalies y Media Distancia).
-- **Funciones**: ruta A→B con transbordos (salir ahora / a una hora / llegar antes de),
+- **Funciones**: inicio con las próximas salidas de tus rutas guardadas, avisos de cambios de
+  horario, ruta A→B con transbordos (opción recomendada y más rápida), destino por municipio,
+  mapa de paradas, calculadora de títulos ATM, caminos a pie reales por las calles, (salir ahora / a una hora / llegar antes de),
   trazado real en el mapa, precio con títulos ATM Camp de Tarragona, modo «en camino» con
   avisos, horario completo de cada línea, próximas salidas por parada, favoritos, filtro
   solo bus y enlaces para compartir una búsqueda.
@@ -62,12 +64,23 @@ Para ampliar o reducir la zona cambia `region.bbox`.
 Para añadir otro operador, ponlo como una fuente más (busca su GTFS en el Punto de Acceso
 Nacional, nap.transportes.gob.es, o en mobilitydatabase.org).
 
+## Cómo se actualiza
+
+Cada noche el workflow:
+1. Descarga los GTFS, los límites municipales (OpenStreetMap) y las zonas ATM.
+2. Quita lo que está fuera de la provincia y los trenes repetidos entre ficheros de Renfe.
+3. Compara con los datos del día anterior (rama `datos`) y genera avisos de cambios de horario.
+4. Comprueba que salen rutas reales y publica la web. El resumen se ve en la pestaña Actions.
+
+Si cambias la forma de generar los datos, sube `PIPELINE_VERSION` en `pipeline/build.py` para que
+ese día no se generen avisos de cambios falsos.
+
 ## Tarifas ATM
 
-Están en `src/fares.js`: tabla de precios por año y zonas por municipio. Solo están los
-municipios cuya zona está confirmada en fuentes oficiales; si un recorrido pasa por otros, la app
-lo marca como aproximado (≈). Para añadir uno, copia una línea de `ZONES` con su centro y radio.
-Revisa los precios cuando la ATM publique la tabla definitiva de 2027.
+Precios en `src/fares.js` (tabla por año; revisa la de 2027 cuando la ATM la publique).
+Zonas: el proceso usa el CSV oficial de municipios por zona de atm.cat; si no se puede descargar,
+usa la copia `pipeline/zonas_atm.csv` (versión 2025). Los municipios sin zona (p. ej. Terres de
+l'Ebre) salen como precio aproximado (≈). Incluye una calculadora de qué título compensa (Ajustes).
 
 ## Modo «en camino»
 

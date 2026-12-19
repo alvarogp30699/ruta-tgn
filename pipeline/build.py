@@ -38,6 +38,9 @@ except Exception:  # pragma: no cover
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG_PATH = os.path.join(ROOT, "pipeline", "feeds.json")
 CACHE_DIR = os.path.join(ROOT, "pipeline", ".cache")
+# Súbelo cuando cambie la forma de generar los datos: así no se comparan con los de ayer
+# (evita avisos de «cambios de horario» que en realidad son cambios del proceso)
+PIPELINE_VERSION = 3
 UA = "RutaTGN/1.0 (+https://github.com) python-urllib"
 
 
@@ -852,6 +855,10 @@ def main():
                 prev = json.load(fh)
         except Exception as e:  # noqa: BLE001
             log(f"  (no se pudo leer --prev: {e})")
+    data["pv"] = PIPELINE_VERSION
+    if prev and prev.get("pv") != PIPELINE_VERSION:
+        log("  (datos de ayer de otra versión del proceso: hoy no se comparan)")
+        prev = None
     today = today_madrid()
     fresh = detect_changes(prev, data, today)
     data["changes"] = merge_changes(prev, fresh, today)
