@@ -69,4 +69,9 @@ assert.ok(r.journeys.length && r.journeys.every((j) => net.stops[j.legs.filter((
 // 12) nunca dos tramos a pie seguidos
 for (const j of r.journeys) j.legs.forEach((l, i) => assert.ok(!(l.type === 'walk' && j.legs[i + 1]?.type === 'walk')));
 
+// 13) siempre hay una recomendada
+r = plan(net, P('Cambrils - Port'), P("Tarragona - Estació d'autobusos"), { date: '2026-12-21', time: 480 });
+assert.equal(r.journeys.filter((j) => j.tags?.includes('Recomendada')).length, 1);
+console.log('Recomendada:', show(r.journeys.find((j) => j.tags?.includes('Recomendada'))));
+
 console.log('\nOK, todas las pruebas pasan');

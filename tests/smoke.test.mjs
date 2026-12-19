@@ -59,6 +59,14 @@ const salouTown = net.groups.find((g) => g.town === 'Salou');
 const ct = plan(net, { lat: salouTown.lat, lon: salouTown.lon }, { town: 'Constantí', lat: 41.155, lon: 1.215 }, { date, time: 10 * 60 + 25, maxWalkM: 1000 });
 lines.push('', `### Salou → Constantí (municipio), ${date} 10:25`);
 ct.journeys.forEach((j) => lines.push(`- ${hm(j.dep)} → ${hm(j.arr)}: ` + j.legs.map((l) => (l.type === 'walk' ? `🚶${l.min}′` : `**${lineLabel(net.routes[l.route])}** ${net.stops[l.from].name} → ${net.stops[l.to].name} (${net.stops[l.to].town})`)).join(' · ')));
+{
+  const sat = new Date(Date.UTC(...net.start)); while (sat.getUTCDay() !== 6) sat.setUTCDate(sat.getUTCDate() + 1);
+  const sd = sat.toISOString().slice(0, 10);
+  const o = net.groups.find((g) => g.town === 'Salou' && /Barcelona, 8/.test(g.name)) || salouTown;
+  const rs = plan(net, { name: o.name, lat: o.lat, lon: o.lon }, { town: 'Constantí', lat: 41.155, lon: 1.215 }, { date: sd, time: 600, maxWalkM: 1000, modes: 'bus', count: 6 });
+  lines.push('', `### ${o.name} → Constantí, sábado ${sd} 10:00 (solo bus)`);
+  rs.journeys.forEach((j) => lines.push(`- ${(j.tags || []).join(',') || '·'} ${hm(j.dep)} → ${hm(j.arr)} (${j.duration}′, ${j.transfers} tr.): ` + j.legs.filter((l) => l.type === 'ride').map((l) => lineLabel(net.routes[l.route])).join(' + ')));
+}
 const txt = lines.join('\n');
 console.log(txt);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, txt + '\n');

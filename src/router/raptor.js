@@ -355,6 +355,32 @@ function pareto(list) {
   return all.filter((j) => !all.some((o) => o !== j && dominated(j, o)));
 }
 
+/**
+ * Quita opciones que nadie elegiría:
+ *  - otra sale ≥20 min más tarde y llega igual o antes (mejor quedarse en casa);
+ *  - tarda mucho más que la más rápida (más del doble y +45 min).
+ */
+function prune(list) {
+  if (list.length < 2) return list;
+  const fastest = Math.min(...list.map((j) => j.duration));
+  return list.filter((a) => {
+    if (a.duration > Math.max(fastest * 2, fastest + 45)) return false;
+    return !list.some((b) => b !== a && b.dep - a.dep >= 20 && b.arr <= a.arr);
+  });
+}
+
+/** Etiquetas «Recomendada» y «Más rápida». refTime: hora a la que el usuario quiere salir. */
+function tag(list, refTime, arriveBy) {
+  if (!list.length) return list;
+  // recomendada: llegar pronto (o salir tarde si es «llegar a»), penalizando transbordos y caminar
+  const score = (j) => (arriveBy ? refTime - j.dep : j.arr - refTime) + 10 * j.transfers + 0.5 * j.walkMin;
+  const best = list.reduce((a, b) => (score(b) < score(a) ? b : a));
+  const fastest = list.reduce((a, b) => (b.duration < a.duration || (b.duration === a.duration && b.transfers < a.transfers) ? b : a));
+  best.tags = ['Recomendada'];
+  if (fastest !== best) fastest.tags = ['Más rápida'];
+  return list;
+}
+
 function dayIndex(net, dateStr) {
   return dayDiff(net.start, ymd(dateStr));
 }
@@ -392,9 +418,9 @@ export function plan(net, from, to, opts) {
       t = Math.max(t + 1, nextDep + 1);
       if (t > opts.time + 12 * 60) break;
     }
-    let js = pareto(found).sort((a, b) => a.dep - b.dep || a.arr - b.arr);
+    let js = prune(pareto(found)).sort((a, b) => a.dep - b.dep || a.arr - b.arr);
     if (walkOnly != null) js = js.filter((j) => j.arr < opts.time + walkOnly);
-    return { journeys: js.slice(0, count), walkOnly, date: opts.date };
+    return { journeys: tag(js.slice(0, count), opts.time, false), walkOnly, date: opts.date };
   }
   // llegar antes de…
   const target = opts.time;
@@ -408,7 +434,7 @@ export function plan(net, from, to, opts) {
     t = Math.max(t + 1, nextDep + 1);
     if (t > target) break;
   }
-  const ok = pareto(found.filter((j) => j.arr <= target)).sort((a, b) => b.dep - a.dep).slice(0, count);
+  const ok = tag(prune(pareto(found.filter((j) => j.arr <= target))).sort((a, b) => b.dep - a.dep).slice(0, count), target, true);
   return { journeys: ok, walkOnly, date: opts.date, arriveBy: true }; // la más tardía primero
 }
 

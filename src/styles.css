@@ -267,3 +267,10 @@ small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px;
 .badge-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .badge-long { max-width: 190px; font-weight: 650; }
 .badge-sm.badge-long { max-width: 130px; }
+
+.journey.recommended { box-shadow: 0 0 0 2px var(--brand), var(--shadow); }
+.j-tags { display: flex; gap: 6px; margin-bottom: 8px; }
+.j-tag { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 99px; }
+.j-tag.rec { background: var(--brand); color: #fff; }
+.j-tag.fast { background: #FFF1D6; color: #9A5B00; }
+@media (prefers-color-scheme: dark) { .j-tag.fast { background: #3A2A12; color: #F5C68A; } }

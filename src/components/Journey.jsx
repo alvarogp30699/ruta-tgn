@@ -14,7 +14,8 @@ function DayTag({ m }) {
 export function JourneyCard({ j, routes, stops, onClick }) {
   const firstRide = j.legs.find((l) => l.type === 'ride');
   return (
-    <button className="card journey" onClick={onClick}>
+    <button className={`card journey ${j.tags?.includes('Recomendada') ? 'recommended' : ''}`} onClick={onClick}>
+      {j.tags?.length > 0 && <div className="j-tags">{j.tags.map((t) => <span key={t} className={`j-tag ${t === 'Recomendada' ? 'rec' : 'fast'}`}>{t === 'Recomendada' ? '★ ' : '⚡ '}{t}</span>)}</div>}
       <div className="j-top">
         <span className="j-times">{hm(j.dep)} <span className="arrow">→</span> {hm(j.arr)}<DayTag m={j.arr} /></span>
         <span className="j-dur">{dur(j.duration)}</span>

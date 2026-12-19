@@ -110,7 +110,7 @@ export default function App() {
       });
       if (opts.append && res) {
         const keys = new Set(res.journeys.map((j) => j.key));
-        setRes({ ...res, journeys: res.journeys.concat(r.journeys.filter((j) => !keys.has(j.key))) });
+        setRes({ ...res, journeys: res.journeys.concat(r.journeys.filter((j) => !keys.has(j.key)).map((j) => ({ ...j, tags: undefined }))) });
       } else setRes(r);
     } catch (e) {
       setRes({ journeys: [], error: e.message });
