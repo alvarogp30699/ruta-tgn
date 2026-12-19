@@ -306,6 +306,14 @@ def fetch_zones(cache_path):
         log("  (uso la copia en caché de las zonas)")
         with open(cache_path, encoding="utf-8") as fh:
             text = fh.read()
+    if text is None:
+        # copia en el repo (CSV oficial 2025 de atm.cat): el servidor de la ATM a veces no
+        # envía bien su certificado y la descarga falla; no se desactiva la verificación TLS
+        local = os.path.join(ROOT, "pipeline", "zonas_atm.csv")
+        if os.path.exists(local):
+            log("  (uso pipeline/zonas_atm.csv del repositorio)")
+            with open(local, encoding="utf-8") as fh:
+                text = fh.read()
     zones = {}
     if not text:
         return zones
