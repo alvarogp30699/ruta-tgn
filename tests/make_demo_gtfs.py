@@ -116,7 +116,7 @@ def box(name, a, b, c, d):
         {"type": "way", "role": "outer", "geometry": [{"lat": y, "lon": x} for y, x in ring]}]}
 towns = {"elements": [
     box("Cambrils", 41.04, 41.075, 1.00, 1.10), box("Salou", 41.05, 41.083, 1.10, 1.17),
-    box("Vila-seca", 41.083, 41.13, 1.10, 1.22), box("Tarragona", 41.09, 41.20, 1.22, 1.30),
+    box("Vila-seca", 41.083, 41.13, 1.10, 1.22), box("Vila-seca", 41.07, 41.083, 1.17, 1.22), box("Tarragona", 41.09, 41.20, 1.22, 1.30),
     box("Reus", 41.13, 41.18, 1.05, 1.13)]}
 with open(os.path.join(OUT, "municipios.json"), "w") as fh:
     json.dump(towns, fh)

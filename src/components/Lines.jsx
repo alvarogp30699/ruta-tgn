@@ -3,6 +3,7 @@ import { call } from '../api.js';
 import LineBadge from './LineBadge.jsx';
 import { Back, Search, Chevron } from './Icons.jsx';
 import { hm, madridNow, niceDate, addDays, norm } from '../util.js';
+import { agencyShort, isInternalCode, lineTitle } from '../lines.js';
 
 export function LineView({ route, routes, onBack, onStop }) {
   const today = madridNow();
@@ -32,8 +33,8 @@ export function LineView({ route, routes, onBack, onStop }) {
       <header className="line-head" style={{ background: `#${r.color}`, color: `#${r.text}` }}>
         <button className="icon-btn on-color" onClick={onBack} aria-label="Volver"><Back /></button>
         <div className="line-title">
-          <span className="line-num">{r.short || '·'}</span>
-          <span><b>{r.long}</b><small style={{ color: 'inherit', opacity: 0.85 }}>{r.agency}</small></span>
+          {!isInternalCode(r) && <span className="line-num">{r.short}</span>}
+          <span><b>{lineTitle(r)}</b><small style={{ color: 'inherit', opacity: 0.85 }}>{agencyShort(r.agency)}{isInternalCode(r) && r.short ? ` · código ${r.short}` : ''}</small></span>
         </div>
       </header>
       <div className="detail-body flat">
@@ -83,9 +84,9 @@ export default function LinesTab({ routes, lines, onOpen }) {
     const m = new Map();
     for (const i of lines) {
       const r = routes[i];
-      const text = norm(`${r.short} ${r.long} ${r.agency}`);
+      const text = norm(`${r.short} ${r.long} ${r.agency} ${agencyShort(r.agency)}`);
       if (tokens.length && !tokens.every((t) => text.includes(t))) continue;
-      const key = r.agency || 'Otros';
+      const key = agencyShort(r.agency) || 'Otros';
       if (!m.has(key)) m.set(key, []);
       m.get(key).push(r);
     }
@@ -102,7 +103,7 @@ export default function LinesTab({ routes, lines, onOpen }) {
           <div className="card list-card">
             {list.map((r) => (
               <button key={r.i} className="row line-row" onClick={() => onOpen(r.i)}>
-                <LineBadge route={r} />
+                {!isInternalCode(r) && <LineBadge route={r} />}
                 <span className="row-main"><b>{r.long || r.short}</b></span>
                 <Chevron size={18} className="muted" />
               </button>

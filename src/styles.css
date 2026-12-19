@@ -263,3 +263,7 @@ small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px;
 .town-chip { padding: 11px 14px; border-radius: 12px; background: var(--brand-soft); color: var(--brand); font-size: 14.5px; }
 .town-chip b { font-weight: 700; }
 .field-sub { font-style: normal; color: var(--muted); font-size: 14px; }
+
+.badge-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.badge-long { max-width: 190px; font-weight: 650; }
+.badge-sm.badge-long { max-width: 130px; }

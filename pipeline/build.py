@@ -19,6 +19,7 @@ import csv
 import io
 import json
 import math
+import re
 import os
 import sys
 import time
@@ -86,6 +87,12 @@ def norm_color(c: str, default: str) -> str:
         except ValueError:
             pass
     return default
+
+
+def clean_name(s):
+    """«Reus        -Torredembarra» -> «Reus - Torredembarra» (sin romper «Vila-seca»)."""
+    s = re.sub(r"\s+-\s*|\s*-\s+", " - ", (s or "").strip())
+    return re.sub(r"\s{2,}", " ", s)
 
 
 def simplify(pts, keep, eps):
@@ -195,11 +202,11 @@ OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.sy
             "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]
 
 
-def fetch_municipalities(bbox, cache_path):
-    """Límites municipales (admin_level 8) de OpenStreetMap dentro de la zona."""
-    a, b, c, d = bbox
-    q = (f'[out:json][timeout:180];relation["boundary"="administrative"]["admin_level"="8"]'
-         f'({a},{c},{b},{d});out geom;')
+def fetch_municipalities(cache_path):
+    """Límites de los municipios de la provincia de Tarragona (OpenStreetMap)."""
+    q = ('[out:json][timeout:180];'
+         'area["boundary"="administrative"]["admin_level"="6"]["name"="Tarragona"]->.p;'
+         'relation["boundary"="administrative"]["admin_level"="8"](area.p);out geom;')
     for url in OVERPASS:
         for attempt in range(2):
             try:
@@ -208,7 +215,7 @@ def fetch_municipalities(bbox, cache_path):
                                              headers={"User-Agent": UA})
                 with urllib.request.urlopen(req, timeout=240) as r:
                     data = json.loads(r.read().decode("utf-8"))
-                if data.get("elements"):
+                if len(data.get("elements", [])) > 50:
                     with open(cache_path, "w", encoding="utf-8") as fh:
                         json.dump(data, fh)
                     return data
@@ -262,8 +269,10 @@ def town_of(munis, lat, lon):
 # ───────────────────────── construcción ─────────────────────────
 
 class Builder:
-    def __init__(self, cfg: dict, start: date):
+    def __init__(self, cfg: dict, start: date, munis=None):
         self.cfg = cfg
+        self.munis = munis or []
+        self.town_cache = {}
         bb = cfg["region"]["bbox"]
         self.bbox = (bb["minLat"], bb["maxLat"], bb["minLon"], bb["maxLon"])
         self.start = start
@@ -284,7 +293,17 @@ class Builder:
 
     def in_bbox(self, lat, lon):
         a, b, c, d = self.bbox
-        return a <= lat <= b and c <= lon <= d
+        if not (a <= lat <= b and c <= lon <= d):
+            return False
+        if not self.munis:          # sin municipios: solo el rectángulo
+            return True
+        return bool(self.town(lat, lon))
+
+    def town(self, lat, lon):
+        k = (round(lat, 6), round(lon, 6))
+        if k not in self.town_cache:
+            self.town_cache[k] = town_of(self.munis, lat, lon)
+        return self.town_cache[k]
 
     def hs(self, text):
         text = text or ""
@@ -454,8 +473,8 @@ class Builder:
                 default_bg = {"rail": "7B2D8E", "tram": "0B8043", "metro": "C62828"}.get(mode, "1565C0")
                 self.route_index[rkey] = len(self.routes)
                 self.routes.append([
-                    rr.get("route_short_name") or "",
-                    rr.get("route_long_name") or "",
+                    clean_name(rr.get("route_short_name")),
+                    clean_name(rr.get("route_long_name")),
                     norm_color(rr.get("route_color"), default_bg),
                     norm_color(rr.get("route_text_color"), "FFFFFF"),
                     mode,
@@ -555,7 +574,7 @@ class Builder:
         towns, idx = [], {}
         found = 0
         for st in self.stops:
-            t = town_of(munis, st[1], st[2]) if munis else ""
+            t = self.town(st[1], st[2]) if self.munis else ""
             if t:
                 found += 1
             if t not in idx:
@@ -565,8 +584,8 @@ class Builder:
         log(f"  municipio asignado a {found} de {len(self.stops)} paradas ({len(towns)} municipios)")
         return towns
 
-    def result(self, munis=None):
-        towns = self.assign_towns(munis)
+    def result(self):
+        towns = self.assign_towns(None)
         patterns = []
         shapes, cache = [], {}
         for key, trips in self.patterns.items():
@@ -609,7 +628,16 @@ def main():
         cfg = json.load(fh)
 
     start = date.fromisoformat(args.start) if args.start else today_madrid() - timedelta(days=1)
-    b = Builder(cfg, start)
+    if args.towns:
+        with open(args.towns, encoding="utf-8") as fh:
+            muni_data = json.load(fh)
+    else:
+        log("• Municipios de la provincia")
+        os.makedirs(CACHE_DIR, exist_ok=True)
+        muni_data = fetch_municipalities(os.path.join(CACHE_DIR, "municipios.json"))
+    munis = parse_municipalities(muni_data)
+    log(f"  {len(munis)} municipios" if munis else "  AVISO: sin municipios, se usa solo el rectángulo de feeds.json")
+    b = Builder(cfg, start, munis)
 
     sources = []  # (id, meta, path)
     if args.gtfs:
@@ -637,14 +665,7 @@ def main():
     for fid, meta, path in sources:
         b.add_feed(fid, meta, path)
 
-    if args.towns:
-        with open(args.towns, encoding="utf-8") as fh:
-            muni_data = json.load(fh)
-    else:
-        log("• Municipios")
-        os.makedirs(CACHE_DIR, exist_ok=True)
-        muni_data = fetch_municipalities(b.bbox, os.path.join(CACHE_DIR, "municipios.json"))
-    data = b.result(parse_municipalities(muni_data))
+    data = b.result()
     if not data["patterns"]:
         log("ERROR: no ha salido ningún viaje dentro de la zona")
         sys.exit(1)

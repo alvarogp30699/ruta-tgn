@@ -2,6 +2,7 @@
 // En iPhone solo funciona con la app abierta (iOS no deja a las webs usar el GPS en segundo plano).
 import { useEffect, useRef, useState } from 'react';
 import { madridNow, distM, hm } from '../util.js';
+import { lineLabel } from '../lines.js';
 
 function beep(ctx, times = 2) {
   if (!ctx) return;
@@ -89,14 +90,14 @@ export default function TripMode({ j, date, stops, routes, onPosition, onStop })
       beep(audio.current, 3);
       notify(title, body);
     };
-    if (st.phase === 'wait' && st.min <= 3) alert(`w${st.r}`, `Sale en ${st.min} min`, `${routes[st.leg.route].short} desde ${st.stop.name}`);
+    if (st.phase === 'wait' && st.min <= 3) alert(`w${st.r}`, `Sale en ${st.min} min`, `${lineLabel(routes[st.leg.route])} desde ${st.stop.name}`);
     if (st.phase === 'ride' && (st.left <= 1 || (st.dist != null && st.dist < 350))) alert(`a${st.r}`, 'Próxima parada: bájate', st.stop.name);
     if (st.phase === 'done') alert('done', 'Has llegado', '');
   });
 
   let main, sub;
   if (st.phase === 'wait') {
-    main = st.min <= 0 ? `Sube ya al ${routes[st.leg.route].short}` : `Tu ${routes[st.leg.route].short} sale en ${st.min} min (${hm(st.leg.dep)})`;
+    main = st.min <= 0 ? `Sube ya al ${lineLabel(routes[st.leg.route])}` : `Tu ${lineLabel(routes[st.leg.route])} sale en ${st.min} min (${hm(st.leg.dep)})`;
     sub = `Desde ${st.stop.name}${st.dist != null ? ` · estás a ${Math.round(st.dist)} m` : ''}`;
   } else if (st.phase === 'ride') {
     main = st.left <= 1 ? '¡Bájate en la próxima!' : `Quedan ${st.left} paradas`;

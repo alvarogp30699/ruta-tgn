@@ -4,6 +4,7 @@ import LineBadge from './LineBadge.jsx';
 import MapView from './MapView.jsx';
 import { Back, Walk, Chevron, Bell, Share, ModeIcon, Locate } from './Icons.jsx';
 import { hm, dur, dayOffset, addDays, niceDate, pad, euro } from '../util.js';
+import { agencyShort, lineLabel } from '../lines.js';
 
 function DayTag({ m }) {
   const d = dayOffset(m);
@@ -47,12 +48,12 @@ function icsFor(j, date, routes, stops, from, to) {
   };
   const desc = j.legs.map((l) => (l.type === 'walk'
     ? `A pie ${l.min} min`
-    : `${hm(l.dep)} ${routes[l.route].short || routes[l.route].long} desde ${stops[l.from].name} (dir. ${l.headsign}) → ${stops[l.to].name} ${hm(l.arr)}`)).join('\\n');
+    : `${hm(l.dep)} ${lineLabel(routes[l.route])} desde ${stops[l.from].name} (dir. ${l.headsign}) → ${stops[l.to].name} ${hm(l.arr)}`)).join('\\n');
   return [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Ruta TGN//ES', 'BEGIN:VEVENT',
     `UID:${Date.now()}@ruta-tgn`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`,
     `DTSTART;TZID=Europe/Madrid:${stamp(j.dep)}`, `DTEND;TZID=Europe/Madrid:${stamp(j.arr)}`,
-    `SUMMARY:${routes[first.route].short || 'Bus'} ${hm(first.dep)} · ${from.label} → ${to.label}`,
+    `SUMMARY:${lineLabel(routes[first.route]) || 'Bus'} ${hm(first.dep)} · ${from.label} → ${to.label}`,
     `LOCATION:${stops[first.from].name}`, `DESCRIPTION:${desc}`,
     'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Sal ya hacia la parada', 'TRIGGER:-PT10M', 'END:VALARM',
     'END:VEVENT', 'END:VCALENDAR',
@@ -73,7 +74,7 @@ export function JourneyDetail({ j, date, routes, stops, from, to, onBack, onLine
   const share = async () => {
     const text = `${from.label} → ${to.label}, ${niceDate(date).toLowerCase()}\n` + j.legs.map((l) => (l.type === 'walk'
       ? `🚶 ${l.min} min a pie`
-      : `🚌 ${hm(l.dep)} ${routes[l.route].short} desde ${stops[l.from].name} → ${stops[l.to].name} (${hm(l.arr)})`)).join('\n');
+      : `🚌 ${hm(l.dep)} ${lineLabel(routes[l.route])} desde ${stops[l.from].name} → ${stops[l.to].name} (${hm(l.arr)})`)).join('\n');
     try { await navigator.share({ title: 'Ruta TGN', text, url: shareUrl }); } catch { navigator.clipboard?.writeText(`${text}\n${shareUrl || ''}`); }
   };
 
@@ -126,7 +127,7 @@ export function JourneyDetail({ j, date, routes, stops, from, to, onBack, onLine
                   <span className="tl-time" /><span className="tl-line solid" />
                   <span className="tl-text">
                     <span className="ride-head"><button onClick={() => onLine?.(l.route)} className="badge-btn"><LineBadge route={r} /></button> <span className="dir">dirección {l.headsign}</span></span>
-                    <span className="ride-sub"><ModeIcon mode={r.mode} size={14} /> {r.long}{r.agency ? ` · ${r.agency}` : ''}</span>
+                    <span className="ride-sub"><ModeIcon mode={r.mode} size={14} /> {r.long || r.short}{r.agency ? ` · ${agencyShort(r.agency)}` : ''}</span>
                     {mid.length > 0 && (
                       <button className="link-btn" onClick={() => setOpen({ ...open, [i]: !open[i] })}>
                         {open[i] ? 'Ocultar' : 'Ver'} {mid.length} parada{mid.length > 1 ? 's' : ''} intermedia{mid.length > 1 ? 's' : ''} · {l.arr - l.dep} min
