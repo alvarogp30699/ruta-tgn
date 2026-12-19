@@ -44,6 +44,7 @@ export function StopBoard({ stop, routes, isFav, onFav, onBack, onPlanFrom, onLi
         <div className="detail-sum">
           <div>
             <div className="stop-title">{stop.name}</div>
+            {stop.town && <div className="muted small">{stop.town}</div>}
             <div className="badges">{stop.routes.map((r) => <button key={r} className="badge-btn" onClick={() => onLine?.(r)}><LineBadge route={routes[r]} size="sm" /></button>)}</div>
           </div>
           <button className={`round-btn ${isFav ? 'fav-on' : ''}`} onClick={onFav} aria-label="Favorito"><Star on={isFav} size={19} /></button>
@@ -93,7 +94,7 @@ export default function StopsTab({ stops, routes, favStops, onOpen }) {
         return (
           <button key={n.stop} className="row card-row" onClick={() => onOpen(s)}>
             <span className="row-ic"><Stop size={18} /></span>
-            <span className="row-main"><b>{s.name}</b><span className="badges">{s.routes.slice(0, 6).map((r) => <LineBadge key={r} route={routes[r]} size="sm" icon={false} />)}</span></span>
+            <span className="row-main"><b>{s.name}</b>{s.town && <small>{s.town}</small>}<span className="badges">{s.routes.slice(0, 6).map((r) => <LineBadge key={r} route={routes[r]} size="sm" icon={false} />)}</span></span>
             <span className="row-end">{Math.round(n.dist)} m</span>
           </button>
         );

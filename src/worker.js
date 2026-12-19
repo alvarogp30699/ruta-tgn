@@ -14,8 +14,8 @@ async function load(url) {
     meta: net.meta,
     routes: net.routes,
     lines,
-    stops: net.stops.map((s) => [s.name, s.lat, s.lon]),
-    groups: net.groups.map((g) => [g.name, g.lat, g.lon, g.routes]),
+    stops: net.stops.map((s) => [s.name, s.lat, s.lon, s.town]),
+    groups: net.groups.map((g) => [g.name, g.lat, g.lon, g.routes, g.town]),
   };
 }
 

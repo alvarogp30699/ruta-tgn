@@ -54,8 +54,8 @@ export default function App() {
 
   useEffect(() => {
     call('init', { url: DATA_URL }).then((d) => {
-      const groups = d.groups.map(([name, lat, lon, routes], i) => ({ i, name, lat, lon, routes, norm: norm(name) }));
-      const stops = d.stops.map(([name, lat, lon], i) => ({ i, name, lat, lon }));
+      const groups = d.groups.map(([name, lat, lon, routes, town], i) => ({ i, name, lat, lon, routes, town: town || '', norm: norm(name), tnorm: norm(town || '') }));
+      const stops = d.stops.map(([name, lat, lon, town], i) => ({ i, name, lat, lon, town }));
       setNet({ ...d, groups, stops });
     }).catch((e) => setLoadErr(e.message));
   }, []);
@@ -130,7 +130,7 @@ export default function App() {
   const favPlaces = useMemo(() => {
     const m = new Map();
     favRoutes.forEach((f) => [f.from, f.to].forEach((p) => p.kind !== 'gps' && m.set(p.label, p)));
-    favStops.forEach((g) => m.set(g.name, { kind: 'stop', label: g.name, lat: g.lat, lon: g.lon }));
+    favStops.forEach((g) => m.set(g.name, { kind: 'stop', label: g.name, sub: g.town, lat: g.lat, lon: g.lon }));
     return [...m.values()].slice(0, 8);
   }, [favRoutes, favStops]);
 
@@ -167,7 +167,7 @@ export default function App() {
           ? favStopsRaw.filter((f) => !(norm(f.name) === stop.norm && distM(f.lat, f.lon, stop.lat, stop.lon) < 600))
           : [...favStopsRaw, { name: stop.name, lat: stop.lat, lon: stop.lon }])}
         onBack={() => setStop(null)}
-        onPlanFrom={() => { setFrom({ kind: 'stop', label: stop.name, lat: stop.lat, lon: stop.lon }); setStop(null); setTab('ruta'); }} />
+        onPlanFrom={() => { setFrom({ kind: 'stop', label: stop.name, sub: stop.town, lat: stop.lat, lon: stop.lon }); setStop(null); setTab('ruta'); }} />
     );
   }
 
@@ -187,11 +187,11 @@ export default function App() {
               <div className="ab">
                 <div className="ab-fields">
                   <button className="field" onClick={() => setPicker('from')}>
-                    <span className="dot-a" /><span className={from ? '' : 'ph'}>{from ? from.label : 'Origen'}</span>
+                    <span className="dot-a" /><span className={from ? '' : 'ph'}>{from ? from.label : 'Origen'}{from?.sub && <em className="field-sub"> · {from.sub}</em>}</span>
                   </button>
                   <div className="ab-sep" />
                   <button className="field" onClick={() => setPicker('to')}>
-                    <span className="dot-b" /><span className={to ? '' : 'ph'}>{to ? to.label : '¿A dónde vas?'}</span>
+                    <span className="dot-b" /><span className={to ? '' : 'ph'}>{to ? to.label : '¿A dónde vas?'}{to?.sub && <em className="field-sub"> · {to.sub}</em>}</span>
                   </button>
                 </div>
                 <button className="swap" onClick={() => { setFrom(to); setTo(from); }} aria-label="Intercambiar"><Swap size={20} /></button>

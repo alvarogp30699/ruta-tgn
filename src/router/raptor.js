@@ -26,7 +26,8 @@ const ymd = (s) => { const [y, m, d] = s.split('-').map(Number); return [y, m - 
 
 /** Prepara la red a partir del JSON generado por pipeline/build.py */
 export function prepareNetwork(raw) {
-  const stops = raw.stops.map(([name, lat, lon], i) => ({ i, name, lat, lon }));
+  const towns = raw.towns || [];
+  const stops = raw.stops.map(([name, lat, lon, t], i) => ({ i, name, lat, lon, town: towns[t] || '' }));
   const routes = raw.routes.map(([short, long, color, text, mode, agency], i) => ({ i, short, long, color, text, mode, agency }));
   const patterns = raw.patterns.map((p, pi) => {
     const n = p.s.length;
@@ -68,14 +69,14 @@ export function prepareNetwork(raw) {
   const stopGroup = new Int32Array(stops.length).fill(-1);
   const byName = new Map();
   stops.forEach((s) => {
-    const key = normName(s.name);
+    const key = `${normName(s.name)}|${s.town}`;
     if (!byName.has(key)) byName.set(key, []);
     byName.get(key).push(s.i);
   });
   for (const [, list] of byName) {
     for (const i of list) {
       if (stopGroup[i] >= 0) continue;
-      const g = { i: groups.length, name: baseName(stops[i].name), stops: [i] };
+      const g = { i: groups.length, name: baseName(stops[i].name), town: stops[i].town, stops: [i] };
       stopGroup[i] = g.i;
       for (const j of list) {
         if (stopGroup[j] >= 0) continue;

@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview --host",
     "data": "python3 pipeline/build.py",
-    "demo": "python3 tests/make_demo_gtfs.py tests/demo && python3 pipeline/build.py --gtfs gen=tests/demo/demo_bus.zip rod=tests/demo/demo_tren.zip",
+    "demo": "python3 tests/make_demo_gtfs.py tests/demo && python3 pipeline/build.py --gtfs gen=tests/demo/demo_bus.zip rod=tests/demo/demo_tren.zip --towns tests/demo/municipios.json",
     "test": "node tests/router.test.mjs public/data/network.json && node tests/fares.test.mjs"
   },
   "dependencies": {

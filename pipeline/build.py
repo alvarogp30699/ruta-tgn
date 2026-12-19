@@ -22,6 +22,7 @@ import math
 import os
 import sys
 import time
+import urllib.parse
 import urllib.request
 import zipfile
 from collections import defaultdict
@@ -186,6 +187,76 @@ def download(feed: dict) -> str | None:
                 log(f"    fallo: {e}")
                 time.sleep(2 + attempt * 3)
     return None
+
+
+# ───────────────────────── municipios ─────────────────────────
+
+OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter",
+            "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]
+
+
+def fetch_municipalities(bbox, cache_path):
+    """Límites municipales (admin_level 8) de OpenStreetMap dentro de la zona."""
+    a, b, c, d = bbox
+    q = (f'[out:json][timeout:180];relation["boundary"="administrative"]["admin_level"="8"]'
+         f'({a},{c},{b},{d});out geom;')
+    for url in OVERPASS:
+        for attempt in range(2):
+            try:
+                log(f"  ↓ municipios desde {url}")
+                req = urllib.request.Request(url, data=("data=" + urllib.parse.quote(q)).encode(),
+                                             headers={"User-Agent": UA})
+                with urllib.request.urlopen(req, timeout=240) as r:
+                    data = json.loads(r.read().decode("utf-8"))
+                if data.get("elements"):
+                    with open(cache_path, "w", encoding="utf-8") as fh:
+                        json.dump(data, fh)
+                    return data
+            except Exception as e:  # noqa: BLE001
+                log(f"    fallo: {e}")
+                time.sleep(5)
+    if os.path.exists(cache_path):
+        log("  (uso la copia en caché de los municipios)")
+        with open(cache_path, encoding="utf-8") as fh:
+            return json.load(fh)
+    return None
+
+
+def parse_municipalities(data):
+    """Devuelve [(nombre, [segmentos], bbox)]; con regla par-impar no hace falta unir los anillos."""
+    out = []
+    for el in (data or {}).get("elements", []):
+        name = (el.get("tags") or {}).get("name")
+        if not name:
+            continue
+        segs = []
+        for m in el.get("members", []):
+            if m.get("type") != "way" or m.get("role") not in ("outer", "inner", ""):
+                continue
+            g = m.get("geometry") or []
+            for p1, p2 in zip(g, g[1:]):
+                segs.append((p1["lat"], p1["lon"], p2["lat"], p2["lon"]))
+        if not segs:
+            continue
+        lats = [x for sg in segs for x in (sg[0], sg[2])]
+        lons = [x for sg in segs for x in (sg[1], sg[3])]
+        out.append((name, segs, (min(lats), max(lats), min(lons), max(lons))))
+    return out
+
+
+def town_of(munis, lat, lon):
+    for name, segs, (a, b, c, d) in munis:
+        if not (a <= lat <= b and c <= lon <= d):
+            continue
+        inside = False
+        for y1, x1, y2, x2 in segs:
+            if (y1 > lat) != (y2 > lat):
+                x = x1 + (lat - y1) * (x2 - x1) / (y2 - y1)
+                if x > lon:
+                    inside = not inside
+        if inside:
+            return name
+    return ""
 
 
 # ───────────────────────── construcción ─────────────────────────
@@ -427,10 +498,10 @@ class Builder:
         detour = float(w.get("detourFactor", 1.3))
         cell = radius / 111000.0
         grid = defaultdict(list)
-        for i, (_, lat, lon) in enumerate(self.stops):
+        for i, (_, lat, lon, *_r) in enumerate(self.stops):
             grid[(int(lat / cell), int(lon / cell))].append(i)
         out = []
-        for i, (_, lat, lon) in enumerate(self.stops):
+        for i, (_, lat, lon, *_r) in enumerate(self.stops):
             cx, cy = int(lat / cell), int(lon / cell)
             for dx in (-1, 0, 1):
                 for dy in (-2, -1, 0, 1, 2):
@@ -453,7 +524,7 @@ class Builder:
         idx = []
         j0 = 0
         for s in stops:
-            _, la, lo = self.stops[s]
+            _, la, lo = self.stops[s][:3]
             best, bj = 1e18, j0
             for j in range(j0, len(line)):
                 d = (line[j][0] - la) ** 2 + ((line[j][1] - lo) * 0.75) ** 2
@@ -480,7 +551,22 @@ class Builder:
             shapes.append(flat)
         return [cache[coords], pos]
 
-    def result(self):
+    def assign_towns(self, munis):
+        towns, idx = [], {}
+        found = 0
+        for st in self.stops:
+            t = town_of(munis, st[1], st[2]) if munis else ""
+            if t:
+                found += 1
+            if t not in idx:
+                idx[t] = len(towns)
+                towns.append(t)
+            st.append(idx[t])
+        log(f"  municipio asignado a {found} de {len(self.stops)} paradas ({len(towns)} municipios)")
+        return towns
+
+    def result(self, munis=None):
+        towns = self.assign_towns(munis)
         patterns = []
         shapes, cache = [], {}
         for key, trips in self.patterns.items():
@@ -500,6 +586,7 @@ class Builder:
             "days": self.days,
             "feeds": self.feed_stats,
             "stops": self.stops,
+            "towns": towns,
             "routes": self.routes,
             "svc": self.svc,
             "hs": self.headsigns,
@@ -515,6 +602,7 @@ def main():
     ap.add_argument("--out", default=os.path.join(ROOT, "public", "data", "network.json"))
     ap.add_argument("--gtfs", nargs="*", help="GTFS locales (id=ruta.zip o ruta.zip)")
     ap.add_argument("--start", help="Fecha inicial YYYY-MM-DD (por defecto ayer)")
+    ap.add_argument("--towns", help="JSON de Overpass con los municipios (en vez de descargarlo)")
     args = ap.parse_args()
 
     with open(args.config, encoding="utf-8") as fh:
@@ -549,7 +637,14 @@ def main():
     for fid, meta, path in sources:
         b.add_feed(fid, meta, path)
 
-    data = b.result()
+    if args.towns:
+        with open(args.towns, encoding="utf-8") as fh:
+            muni_data = json.load(fh)
+    else:
+        log("• Municipios")
+        os.makedirs(CACHE_DIR, exist_ok=True)
+        muni_data = fetch_municipalities(b.bbox, os.path.join(CACHE_DIR, "municipios.json"))
+    data = b.result(parse_municipalities(muni_data))
     if not data["patterns"]:
         log("ERROR: no ha salido ningún viaje dentro de la zona")
         sys.exit(1)

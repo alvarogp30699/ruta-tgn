@@ -5,18 +5,32 @@ import { norm } from '../util.js';
 
 const BBOX = '0.15,40.50,1.66,41.60';
 
-export function searchStops(stops, q, limit = 8) {
-  const tokens = norm(q).split(/\s+/).filter(Boolean);
-  if (!tokens.length) return [];
+/**
+ * Busca paradas por nombre y por municipio.
+ * Si lo escrito es un municipio («salou»), devuelve todas sus paradas.
+ */
+export function searchStops(stops, q, limit = 30) {
+  const nq = norm(q).trim().replace(/\s+/g, ' ');
+  const tokens = nq.split(' ').filter(Boolean);
+  if (!tokens.length) return { list: [], town: null, towns: [] };
+  // municipios que empiezan por lo escrito (para sugerir «ver todas las paradas de…»)
+  const townCount = new Map();
+  for (const s of stops) if (s.tnorm && s.tnorm.startsWith(nq)) townCount.set(s.town, (townCount.get(s.town) || 0) + 1);
+  const towns = [...townCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([name, n]) => ({ name, n }));
+  const exact = stops.find((s) => s.tnorm && s.tnorm === nq);
+  if (exact) {
+    const list = stops.filter((s) => s.tnorm === nq).sort((a, b) => b.routes.length - a.routes.length || a.name.localeCompare(b.name, 'es'));
+    return { list, town: exact.town, towns: [] };
+  }
   const out = [];
   for (const s of stops) {
-    const n = s.norm;
-    if (tokens.every((t) => n.includes(t))) {
-      const score = (n.startsWith(tokens[0]) ? 0 : 1) + n.length / 200;
-      out.push([score, s]);
-    }
+    const text = `${s.norm} ${s.tnorm || ''}`;
+    if (!tokens.every((t) => text.includes(t))) continue;
+    const inName = tokens.every((t) => s.norm.includes(t));
+    const score = (s.norm.startsWith(tokens[0]) ? 0 : inName ? 1 : 2) - Math.min(s.routes.length, 10) / 100;
+    out.push([score, s]);
   }
-  return out.sort((a, b) => a[0] - b[0]).slice(0, limit).map((x) => x[1]);
+  return { list: out.sort((a, b) => a[0] - b[0]).slice(0, limit).map((x) => x[1]), town: null, towns };
 }
 
 async function geocode(q, signal) {
@@ -50,7 +64,8 @@ export default function PlacePicker({ title, stops, routes, favorites = [], rece
   const inputRef = useRef(null);
   useEffect(() => { setTimeout(() => inputRef.current?.focus(), 60); }, []);
 
-  const stopHits = useMemo(() => searchStops(stops, q), [stops, q]);
+  const found = useMemo(() => searchStops(stops, q), [stops, q]);
+  const stopHits = found.list;
 
   useEffect(() => {
     if (onlyStops || q.trim().length < 3 || !navigator.onLine) { setAddr([]); return undefined; }
@@ -59,7 +74,7 @@ export default function PlacePicker({ title, stops, routes, favorites = [], rece
     return () => { clearTimeout(t); ctl.abort(); };
   }, [q, onlyStops]);
 
-  const pickStop = (s) => onPick({ kind: 'stop', label: s.name, lat: s.lat, lon: s.lon, group: s.i });
+  const pickStop = (s) => onPick({ kind: 'stop', label: s.name, sub: s.town, lat: s.lat, lon: s.lon, group: s.i });
   const useGps = async () => {
     setMsg('Buscando tu ubicación…');
     try { onPick(await gpsPlace()); } catch (e) { setMsg(e.message); }
@@ -97,12 +112,20 @@ export default function PlacePicker({ title, stops, routes, favorites = [], rece
             <span className="row-main"><b>{f.label}</b>{f.sub && <small>{f.sub}</small>}</span>
           </button>
         ))}
-        {stopHits.length > 0 && <div className="list-title">Paradas y estaciones</div>}
+        {found.towns.length > 0 && (
+          <div className="town-chips">
+            {found.towns.map((t) => (
+              <button key={t.name} className="town-chip" onClick={() => setQ(t.name)}>Todas las paradas de <b>{t.name}</b> · {t.n}</button>
+            ))}
+          </div>
+        )}
+        {stopHits.length > 0 && <div className="list-title">{found.town ? `Paradas en ${found.town} · ${stopHits.length}` : 'Paradas y estaciones'}</div>}
         {stopHits.map((s) => (
           <button key={s.i} className="row" onClick={() => pickStop(s)}>
             <span className="row-ic"><Stop size={18} /></span>
             <span className="row-main">
               <b>{s.name}</b>
+              {s.town && <small>{s.town}</small>}
               <span className="badges">{s.routes.slice(0, 6).map((r) => <LineBadge key={r} route={routes[r]} size="sm" icon={false} />)}{s.routes.length > 6 && <small>+{s.routes.length - 6}</small>}</span>
             </span>
           </button>

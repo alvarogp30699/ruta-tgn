@@ -34,6 +34,13 @@ lines.push('', `### Ejemplo: Salou → Reus, ${date} 09:00`);
 for (const j of ex.journeys) {
   lines.push(`- ${hm(j.dep)} → ${hm(j.arr)}: ` + j.legs.map((l) => (l.type === 'walk' ? `🚶${l.min}′` : `**${net.routes[l.route].short}** (${net.routes[l.route].agency}) ${net.stops[l.from].name} → ${net.stops[l.to].name}`)).join(' · '));
 }
+const perTown = new Map();
+for (const g of net.groups) perTown.set(g.town || '(sin municipio)', (perTown.get(g.town || '(sin municipio)') || 0) + 1);
+lines.push('', '### Paradas por municipio (las 15 con más)', '');
+[...perTown.entries()].sort((a, b) => b[1] - a[1]).slice(0, 15).forEach(([t, n]) => lines.push(`- ${t}: ${n}`));
+lines.push('', `Paradas sin municipio: ${perTown.get('(sin municipio)') || 0} de ${net.groups.length}`);
+const salou = net.groups.filter((g) => g.town === 'Salou').map((g) => g.name);
+lines.push('', `Salou (${salou.length}): ${salou.slice(0, 40).join(' · ')}`);
 const txt = lines.join('\n');
 console.log(txt);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, txt + '\n');

@@ -106,3 +106,17 @@ def write_feed(path, agency, stops, lines, route_type):
 write_feed(os.path.join(OUT, "demo_bus.zip"), "Autobusos DEMO", STOPS, BUS, 3)
 write_feed(os.path.join(OUT, "demo_tren.zip"), "Tren DEMO", RAIL_STOPS, RAIL, 2)
 print("GTFS de ejemplo en", OUT)
+
+
+# municipios de ejemplo (cuadrados) en formato Overpass
+import json
+def box(name, a, b, c, d):
+    ring = [(a, c), (a, d), (b, d), (b, c), (a, c)]
+    return {"type": "relation", "tags": {"name": name}, "members": [
+        {"type": "way", "role": "outer", "geometry": [{"lat": y, "lon": x} for y, x in ring]}]}
+towns = {"elements": [
+    box("Cambrils", 41.04, 41.075, 1.00, 1.10), box("Salou", 41.05, 41.083, 1.10, 1.17),
+    box("Vila-seca", 41.083, 41.13, 1.10, 1.22), box("Tarragona", 41.09, 41.20, 1.22, 1.30),
+    box("Reus", 41.13, 41.18, 1.05, 1.13)]}
+with open(os.path.join(OUT, "municipios.json"), "w") as fh:
+    json.dump(towns, fh)

@@ -258,3 +258,8 @@ small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px;
 .line-row:last-child { border-bottom: 0; }
 .fake-search.real input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font-size: 16px; color: var(--text); }
 .tabbar button span { white-space: nowrap; }
+
+.town-chips { display: flex; flex-direction: column; gap: 6px; margin: 12px 0 4px; }
+.town-chip { padding: 11px 14px; border-radius: 12px; background: var(--brand-soft); color: var(--brand); font-size: 14.5px; }
+.town-chip b { font-weight: 700; }
+.field-sub { font-style: normal; color: var(--muted); font-size: 14px; }
