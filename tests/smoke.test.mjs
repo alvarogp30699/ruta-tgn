@@ -21,3 +21,19 @@ for (const [a, b] of [['Salou', 'Tarragona'], ['Salou', 'Reus'], ['Cambrils', 'T
   if (r.journeys.length) ok++;
 }
 if (!ok) { console.error('No sale ninguna ruta: revisa los datos'); process.exit(1); }
+
+// Resumen para el log y para la página del workflow en GitHub
+import { appendFileSync } from 'node:fs';
+const byAgency = new Map();
+for (const r of net.routes) byAgency.set(r.agency, (byAgency.get(r.agency) || 0) + 1);
+const lines = ['## Ruta TGN · datos generados', '', `${net.groups.length} paradas · ${net.routes.length} líneas · ${net.patterns.length} recorridos`, '', '| Operador | Líneas |', '|---|---|'];
+[...byAgency.entries()].sort((a, b) => b[1] - a[1]).forEach(([a, n]) => lines.push(`| ${a || '—'} | ${n} |`));
+const ex = plan(net, { lat: places.Salou[0], lon: places.Salou[1] }, { lat: places.Reus[0], lon: places.Reus[1] }, { date, time: 9 * 60, maxWalkM: 1500 });
+const hm = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+lines.push('', `### Ejemplo: Salou → Reus, ${date} 09:00`);
+for (const j of ex.journeys) {
+  lines.push(`- ${hm(j.dep)} → ${hm(j.arr)}: ` + j.legs.map((l) => (l.type === 'walk' ? `🚶${l.min}′` : `**${net.routes[l.route].short}** (${net.routes[l.route].agency}) ${net.stops[l.from].name} → ${net.stops[l.to].name}`)).join(' · '));
+}
+const txt = lines.join('\n');
+console.log(txt);
+if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, txt + '\n');
