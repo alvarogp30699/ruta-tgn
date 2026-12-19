@@ -20,7 +20,10 @@ export function shortRoute(long = '') {
   const clean = long.replace(/\s*\((hivern|estiu|.*?)\)\s*$/i, '').replace(/\s+per\s+.*$/i, '');
   const parts = clean.split(/\s+[-–]\s+/).filter(Boolean);
   if (parts.length <= 2 && clean.length <= 26) return clean.replace(/\s+-\s+/g, ' – ');
-  return `${parts[0]} – ${parts[parts.length - 1]}`;
+  const first = parts[0], last = parts[parts.length - 1];
+  if (first === last && parts.length >= 3) return `${first} – ${parts[Math.floor(parts.length / 2)]} (circular)`;
+  if (first === last) return `${first} (circular)`;
+  return `${first} – ${last}`;
 }
 
 export function lineLabel(r) {
