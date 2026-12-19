@@ -1,0 +1,69 @@
+{
+  "region": {
+    "name": "Provincia de Tarragona",
+    "bbox": {
+      "minLat": 40.5,
+      "maxLat": 41.6,
+      "minLon": 0.15,
+      "maxLon": 1.66
+    }
+  },
+  "windowDays": 45,
+  "walk": {
+    "transferRadiusM": 700,
+    "speedMPerMin": 75,
+    "detourFactor": 1.3
+  },
+  "feeds": [
+    {
+      "id": "gen",
+      "name": "Autobusos interurbans (Generalitat de Catalunya)",
+      "attribution": "Generalitat de Catalunya – Dades obertes",
+      "required": true,
+      "urls": [
+        "https://territori.gencat.cat/web/.content/home/serveis/visors-cartografia/bases-cartografiques/infraestructures-mobilitat/autobusos-interurbans/busos-interurbans-GTFS.zip",
+        "https://analisi.transparenciacatalunya.cat/download/bca2-b4i3/application/zip",
+        "https://files.mobilitydatabase.org/mdb-2926/latest.zip"
+      ]
+    },
+    {
+      "id": "emt",
+      "name": "EMT Tarragona",
+      "attribution": "EMT Tarragona",
+      "required": false,
+      "urls": [
+        "https://files.mobilitydatabase.org/mdb-2777/latest.zip"
+      ]
+    },
+    {
+      "id": "reu",
+      "name": "Reus Transport (bus urbano de Reus)",
+      "attribution": "Reus Transport / Punto de Acceso Nacional (MITMA)",
+      "required": false,
+      "urls": [
+        "https://api.sparelabs.com/v1/gtfs/generate/organization/78112279-c065-4987-be69-bc18ab604142",
+        "https://files.mobilitydatabase.org/mdb-3081/latest.zip"
+      ]
+    },
+    {
+      "id": "rod",
+      "name": "Renfe Rodalies / Cercanías",
+      "attribution": "Renfe Data",
+      "required": false,
+      "urls": [
+        "https://ssl.renfe.com/ftransit/Fichero_CER_FOMENTO/fomento_transit.zip",
+        "https://files.mobilitydatabase.org/mdb-2653/latest.zip"
+      ]
+    },
+    {
+      "id": "rmd",
+      "name": "Renfe Media Distancia / Regionales",
+      "attribution": "Renfe Data",
+      "required": false,
+      "urls": [
+        "https://ssl.renfe.com/gtransit/Fichero_AV_LD/google_transit.zip"
+      ]
+    }
+  ],
+  "localFeedsDir": "pipeline/manual"
+}

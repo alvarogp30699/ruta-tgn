@@ -1,0 +1,110 @@
+// Tarifas integradas de la ATM Camp de Tarragona.
+// ⚠ Revisa estos datos cuando cambien las tarifas: https://www.atmcamptarragona.cat/tarifes/
+//
+// Zonas por municipio: SOLO están los confirmados en fuentes oficiales. Si sabes la zona de
+// otro municipio, añádelo con su centro aproximado y radio (km).
+
+export const ZONES = [
+  // zona 1
+  { name: 'Tarragona', zone: '1', lat: 41.1189, lon: 1.2445, r: 6 },
+  { name: 'Reus', zone: '1', lat: 41.1561, lon: 1.1069, r: 5 },
+  { name: 'Salou', zone: '1', lat: 41.0763, lon: 1.1417, r: 3.2 },
+  { name: 'Vila-seca', zone: '1', lat: 41.1110, lon: 1.1450, r: 3 },
+  { name: 'La Pineda (Vila-seca)', zone: '1', lat: 41.0805, lon: 1.1820, r: 2 },
+  { name: 'PortAventura', zone: '1', lat: 41.0870, lon: 1.1560, r: 1.5 },
+  { name: 'Cambrils', zone: '1', lat: 41.0670, lon: 1.0590, r: 4 },
+  { name: 'Altafulla', zone: '1', lat: 41.1420, lon: 1.3770, r: 2.5 },
+  { name: 'Torredembarra', zone: '1', lat: 41.1460, lon: 1.3970, r: 2.5 },
+  { name: 'La Selva del Camp', zone: '1', lat: 41.2140, lon: 1.1430, r: 2.5 },
+  // zona 2.1
+  { name: 'Mont-roig del Camp', zone: '2.1', lat: 41.0870, lon: 0.9580, r: 3 },
+  { name: 'Miami Platja', zone: '2.1', lat: 41.0300, lon: 0.9900, r: 3.5 },
+  { name: "L'Hospitalet de l'Infant", zone: '2.1', lat: 40.9930, lon: 0.9230, r: 3.5 },
+  // zona 2.4
+  { name: 'El Vendrell', zone: '2.4', lat: 41.2190, lon: 1.5350, r: 3.5 },
+  { name: "L'Arboç", zone: '2.4', lat: 41.2650, lon: 1.6000, r: 2 },
+];
+
+// Precios con la bonificación del 50 % (1, 2, 3 y 4 zonas; más de 4 zonas se paga como 4).
+export const PRICE_TABLES = [
+  {
+    from: '2026-01-01',
+    note: 'Tarifas 2026 con bonificación del 50 %',
+    titles: {
+      'T-10': [6.75, 13.35, 19.15, 24.20],
+      'T-10/30': [5.45, 10.40, 14.95, 17.50],
+      'T-50/30': [18.20, 33.50, 47.10, 58.90],
+      'T-MES': [25.60, 40.15, 54.25, 67.80],
+    },
+  },
+  {
+    // Subida del 4,2 % aprobada; bonificación del 50 % hasta el 30/06/2027.
+    // Solo la T-10 de 1 zona (7,05 €) y la T-MES de 1 zona (26,80 €) son cifras publicadas;
+    // el resto es una estimación (+4,2 %) hasta que la ATM publique la tabla.
+    from: '2027-01-01',
+    note: 'Tarifas 2027 (algunas estimadas) con bonificación del 50 %',
+    estimated: true,
+    titles: {
+      'T-10': [7.05, 13.90, 19.95, 25.20],
+      'T-10/30': [5.70, 10.85, 15.60, 18.25],
+      'T-50/30': [18.95, 34.90, 49.10, 61.35],
+      'T-MES': [26.80, 41.85, 56.55, 71.00],
+    },
+  },
+];
+
+const TRIPS = { 'T-10': 10, 'T-10/30': 10, 'T-50/30': 50 };
+
+function dist(a, b, c, d) {
+  const x = ((d - b) * Math.PI / 180) * Math.cos(((a + c) / 2) * Math.PI / 180);
+  const y = (c - a) * Math.PI / 180;
+  return 6371 * Math.hypot(x, y);
+}
+
+/** Zona de un punto (o null si no está en la tabla). */
+export function zoneAt(lat, lon) {
+  let best = null, bd = 1e9;
+  for (const z of ZONES) {
+    const d = dist(lat, lon, z.lat, z.lon);
+    if (d <= z.r && d < bd) { bd = d; best = z; }
+  }
+  return best;
+}
+
+function table(date) {
+  let t = PRICE_TABLES[0];
+  for (const p of PRICE_TABLES) if (date >= p.from) t = p;
+  return t;
+}
+
+/**
+ * Estima la tarifa de un viaje.
+ * points: [{lat, lon}] de todas las paradas por las que pasa en vehículo.
+ * Devuelve { zones, unknown, perTrip, titles, note, warnings }.
+ */
+export function estimateFare(points, { date, depMin, arrMin, legsCount }) {
+  const zones = new Set();
+  let unknown = 0;
+  for (const p of points) {
+    const z = zoneAt(p.lat, p.lon);
+    if (z) zones.add(z.zone); else unknown++;
+  }
+  const warnings = [];
+  if (unknown && !zones.size) return { zones: 0, unknown: true, warnings: ['Zona desconocida para este recorrido'] };
+  const n = Math.min(4, Math.max(1, zones.size));
+  const t = table(date);
+  const titles = Object.entries(t.titles).map(([name, prices]) => ({
+    name, price: prices[n - 1], perTrip: TRIPS[name] ? prices[n - 1] / TRIPS[name] : null,
+  }));
+  const h = (((depMin % 1440) + 1440) % 1440) / 60;
+  const ha = (((arrMin % 1440) + 1440) % 1440) / 60;
+  if (h >= 23 || h < 6 || ha >= 23 || ha < 6) warnings.push('Los títulos ATM no valen en los buses nocturnos (23 h – 6 h)');
+  if (legsCount > 1 && arrMin - depMin > 75) warnings.push('El transbordo gratuito es dentro de 1 h 15 min; puede que se cobre otro viaje');
+  if (unknown) warnings.push('Parte del recorrido está en municipios sin zona en la tabla: el número de zonas puede ser mayor');
+  if (t.estimated) warnings.push('Precios 2027 parcialmente estimados');
+  return {
+    zones: n, zoneList: [...zones].sort(), unknown: unknown > 0,
+    perTrip: titles.find((x) => x.name === 'T-10').perTrip,
+    titles, note: t.note, warnings,
+  };
+}
