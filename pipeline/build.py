@@ -540,14 +540,23 @@ class Builder:
                 continue
 
             trip = trips[tid]
-            # el mismo tren puede venir en dos ficheros (Rodalies y Media Distancia de Renfe)
+            # el mismo tren puede venir en dos ficheros (Rodalies y Media Distancia de Renfe),
+            # cada uno con su forma de describir los días: se compara día a día
             nm = lambda i: re.sub(r"[^a-z0-9]", "", self.stops[i][0].lower())
-            dkey = (nm(seq[0][0]), seq[0][2], nm(seq[-1][0]), seq[-1][1], services[trip["service_id"]])
+            dkey = (nm(seq[0][0]), seq[0][2], nm(seq[-1][0]), seq[-1][1])
+            bits = services[trip["service_id"]]
+            mask = int(bits[::-1], 2)
             owner = self.trip_keys.get(dkey)
-            if owner is not None and owner != fid:
-                dup += 1
-                continue
-            self.trip_keys[dkey] = fid
+            if owner is not None and owner[0] != fid:
+                rest = mask & ~owner[1]            # días que la otra fuente no tiene
+                if rest == 0:
+                    dup += 1
+                    continue
+                if rest != mask:
+                    dup += 1
+                    bits = format(rest, f"0{len(bits)}b")[::-1]
+            if owner is None or owner[0] == fid:
+                self.trip_keys[dkey] = (fid, (owner[1] if owner else 0) | mask)
             rid = trip["route_id"]
             rkey = f"{fid}:{rid}"
             if rkey not in self.route_index:
@@ -567,7 +576,6 @@ class Builder:
             ridx = self.route_index[rkey]
             used_routes.add(ridx)
 
-            bits = services[trip["service_id"]]
             if bits not in self.svc_index:
                 self.svc_index[bits] = len(self.svc)
                 self.svc.append(bits)
