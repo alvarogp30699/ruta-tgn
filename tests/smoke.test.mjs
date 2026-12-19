@@ -41,6 +41,10 @@ lines.push('', '### Paradas por municipio (las 15 con más)', '');
 lines.push('', `Paradas sin municipio: ${perTown.get('(sin municipio)') || 0} de ${net.groups.length}`);
 const salou = net.groups.filter((g) => g.town === 'Salou').map((g) => g.name);
 lines.push('', `Salou (${salou.length}): ${salou.slice(0, 40).join(' · ')}`);
+lines.push('', '### Muestra de líneas (código · nombre largo · operador)', '');
+const sample = net.routes.filter((r) => /plana|emt|reus transport|renfe/i.test(r.agency));
+const seenAg = new Map();
+for (const r of sample) { const n = seenAg.get(r.agency) || 0; if (n < 12) { lines.push(`- \`${r.short}\` · ${r.long} · ${r.agency}`); seenAg.set(r.agency, n + 1); } }
 const txt = lines.join('\n');
 console.log(txt);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, txt + '\n');
