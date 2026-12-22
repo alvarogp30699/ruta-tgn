@@ -1,3 +1,5 @@
+import { numberFor } from './line-numbers.js';
+
 // Cómo se muestra cada línea al usuario.
 // Las líneas de la Generalitat (Plana, HIFE…) traen como «número» un código interno (L1758)
 // que no aparece en el bus: para esas se enseña el recorrido.
@@ -50,17 +52,21 @@ export function parseLong(long = '') {
 
 export function lineLabel(r) {
   if (!r) return '';
+  const n = numberFor(r.id);
+  if (n) return n;
   if (!isInternalCode(r)) return r.short;
   const p = parseLong(r.long);
   return p.code || shortRoute(p.rest) || r.short || '?';
 }
 
 /** ¿El distintivo es largo (recorrido) en vez de un número corto? */
-export const longBadge = (r) => isInternalCode(r) && !parseLong(r.long).code;
+export const longBadge = (r) => !numberFor(r.id) && isInternalCode(r) && !parseLong(r.long).code;
 
 export function lineTitle(r) {
   if (!r) return '';
   if (!isInternalCode(r)) return r.long || r.short || agencyShort(r.agency);
   const p = parseLong(r.long);
-  return `${p.rest || r.short}${p.night ? ' · nocturno' : ''}`;
+  // si el bus lleva otro número, el código de la Generalitat (e6, N1…) se queda al lado del recorrido
+  const code = numberFor(r.id) && p.code ? `${p.code} · ` : '';
+  return `${code}${p.rest || r.short}${p.night ? ' · nocturno' : ''}`;
 }

@@ -55,6 +55,7 @@ export default function App() {
   const [recents, setRecents] = useState(() => store('recents', []).filter((p) => p.kind !== 'stop' || p.stop == null));
   const [settings, setSettings] = useState(() => ({ maxWalkM: 1000, maxTransfers: 3, modes: 'all', ...store('settings', {}) }));
   const [toast, setToast] = useState('');
+  const [, setNumVer] = useState(0); // fuerza el repintado al cambiar un número de línea
 
   useEffect(() => {
     call('init', { url: DATA_URL }).then((d) => {
@@ -155,7 +156,7 @@ export default function App() {
 
   // pantallas de detalle (la línea se abre por encima de todo)
   if (line != null) {
-    return <LineView route={line} routes={net.routes} onBack={() => setLine(null)} onStop={openStopByName} change={(net.changes || []).find((c) => c.id === net.routes[line].id)} />;
+    return <LineView route={line} routes={net.routes} onBack={() => setLine(null)} onStop={openStopByName} change={(net.changes || []).find((c) => c.id === net.routes[line].id)} onNumbers={() => { setNumVer((v) => v + 1); setToast('Número guardado'); }} />;
   }
   if (sel) {
     return <JourneyDetail j={sel} date={res.date} routes={net.routes} stops={net.stops} from={from} to={to}

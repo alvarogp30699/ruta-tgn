@@ -88,6 +88,13 @@ Sigue el viaje con el GPS, mantiene la pantalla encendida y avisa con sonido (y 
 la app está instalada y tiene permiso) 3 min antes de que salga tu bus y en la penúltima parada.
 En iPhone solo funciona **con la app abierta**: iOS no deja a las webs usar el GPS en segundo plano.
 
+## Números de línea
+
+Los datos abiertos no traen el número que lleva cada autobús de Plana (p. ej. la «e6» de la
+Generalitat es el **88** en el bus). Se pueden poner:
+- en la app, desde la ficha de la línea («Número en el bus»), solo para tu móvil;
+- para todos, en `src/line-numbers.js` (el id de la línea sale en su ficha).
+
 ## Limitaciones conocidas
 
 - Horarios **programados**, no en tiempo real (los operadores de la zona no publican tiempo real abierto).

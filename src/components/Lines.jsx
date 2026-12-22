@@ -4,9 +4,12 @@ import LineBadge from './LineBadge.jsx';
 import { Back, Search, Chevron } from './Icons.jsx';
 import { hm, madridNow, niceDate, addDays, norm } from '../util.js';
 import { ChangesList } from './Home.jsx';
+import { numberFor, setLocalNumber } from '../line-numbers.js';
 import { agencyShort, isInternalCode, lineTitle, longBadge, lineLabel } from '../lines.js';
 
-export function LineView({ route, routes, onBack, onStop, change }) {
+export function LineView({ route, routes, onBack, onStop, change, onNumbers }) {
+  const [editNum, setEditNum] = useState(false);
+  const [numVal, setNumVal] = useState('');
   const today = madridNow();
   const [date, setDate] = useState(today.date);
   const [data, setData] = useState(null);
@@ -53,6 +56,21 @@ export function LineView({ route, routes, onBack, onStop, change }) {
         </div>
       </header>
       <div className="detail-body flat">
+        <div className="num-row">
+          {!editNum && (
+            <button className="link-btn" onClick={() => { setNumVal(numberFor(r.id) || ''); setEditNum(true); }}>
+              ✎ Número en el bus: <b>{numberFor(r.id) || 'sin poner'}</b>
+            </button>
+          )}
+          {editNum && (
+            <form className="num-form" onSubmit={(e) => { e.preventDefault(); setLocalNumber(r.id, numVal); setEditNum(false); onNumbers?.(); }}>
+              <input autoFocus value={numVal} maxLength={8} onChange={(e) => setNumVal(e.target.value)} placeholder="p. ej. 88" />
+              <button type="submit" className="btn-secondary">Guardar</button>
+              <button type="button" className="link-btn" onClick={() => setEditNum(false)}>Cancelar</button>
+            </form>
+          )}
+          <small>Id de la línea: {r.id}</small>
+        </div>
         {change && <div className="fare-warn change-banner">⚠ Cambios de horario: {change.notes.slice(0, 3).join(' · ')}</div>}
         <div className="day-pick">
           {[0, 1, 2, 3, 4, 5, 6].map((n) => {

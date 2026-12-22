@@ -317,3 +317,9 @@ small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px;
 .calc-list li > span:first-child small { display: block; font-weight: 500; margin-top: 2px; }
 .calc-list li > span:first-child b { display: block; }
 .next-day { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; margin-bottom: 10px; }
+
+.num-row { margin: 0 2px 12px; }
+.num-row small { margin-top: 2px; }
+.num-form { display: flex; gap: 8px; align-items: center; }
+.num-form input { width: 110px; border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 10px; padding: 8px 10px; font-size: 16px; }
+.num-form .btn-secondary { padding: 8px 12px; }
