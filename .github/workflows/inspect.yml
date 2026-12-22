@@ -1,0 +1,15 @@
+name: Inspeccionar líneas
+on:
+  workflow_dispatch:
+    inputs:
+      texto:
+        description: "Texto a buscar en las líneas de Plana"
+        default: "Salou"
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python tools/inspect_routes.py "${{ github.event.inputs.texto }}"
